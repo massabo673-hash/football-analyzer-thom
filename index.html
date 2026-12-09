@@ -139,6 +139,58 @@ function showScores(scores){
  if(!scores.length){
   box.textContent='No recognizable scores found. Try a clearer results screenshot.';
   return;
+
+function calculateProbability(scores) {
+  const thresholds = [3.5, 4.5, 5.5, 6.5, 7.5];
+
+  return thresholds.map(t => {
+    const wins = scores.filter(s => s.total > t).length;
+    const probability = scores.length
+      ? (wins / scores.length) * 100
+      : 0;
+
+    return {
+      market: "Over " + t,
+      wins,
+      total: scores.length,
+      probability
+    };
+  });
+}
+
+function savePrediction(market, probability, actualTotal) {
+  const key = "footballAccuracy";
+  const history = JSON.parse(
+    localStorage.getItem(key) || "[]"
+  );
+
+  const won = actualTotal > parseFloat(
+    market.replace("Over ", "")
+  );
+
+  history.push({
+    market,
+    probability,
+    won,
+    date: new Date().toISOString()
+  });
+
+  localStorage.setItem(key, JSON.stringify(history));
+}
+
+function calculateAccuracy(market) {
+  const history = JSON.parse(
+    localStorage.getItem("footballAccuracy") || "[]"
+  );
+
+  const records = history.filter(x => x.market === market);
+
+  if (!records.length) return 0;
+
+  const correct = records.filter(x => x.won).length;
+
+  return (correct / records.length) * 100;
+}
  }
 
  box.innerHTML=scores.map((s,i)=>
