@@ -176,5 +176,36 @@ function showAnalysis(scores){
  box.innerHTML=html;
 }
 </script>
+
+<div id="history-section" style="margin:20px;padding:15px;background:#1e293b;color:white;border-radius:12px;">
+  <h2>Analysis History</h2>
+  <button onclick="showHistory()">View History</button>
+  <button onclick="clearHistory()">Clear History</button>
+  <div id="history-list"></div>
+</div>
+
+<script>
+function saveAnalysis(data) {
+  let history = JSON.parse(localStorage.getItem("footballHistory") || "[]");
+  history.unshift({
+    date: new Date().toLocaleString(),
+    result: data
+  });
+  localStorage.setItem("footballHistory", JSON.stringify(history));
+}
+
+function showHistory() {
+  let history = JSON.parse(localStorage.getItem("footballHistory") || "[]");
+  document.getElementById("history-list").innerHTML =
+    history.map(x => `<p>${x.date}: ${JSON.stringify(x.result)}</p>`).join("");
+}
+
+function clearHistory() {
+  if (confirm("Delete all history?")) {
+    localStorage.removeItem("footballHistory");
+    showHistory();
+  }
+}
+</script>
 </body>
 </html>
