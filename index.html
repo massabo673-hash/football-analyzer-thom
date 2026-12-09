@@ -138,9 +138,18 @@ function showScores(scores) {
  const box = document.getElementById('scores');
 
  if (!scores.length) {
-  box.textContent = 'No recognizable scores found. Try a clearer results screenshot.';
+  box.textContent = 'No recognizable scores found.';
   return;
  }
+
+ box.innerHTML =
+  '<p>Detected matches: <b>' + scores.length + '</b></p>' +
+  scores.map((s, i) =>
+   '<div class="result">' +
+   (i + 1) + '. ' + s.home + ' - ' + s.away +
+   ' <b>(' + s.total + ' goals)</b></div>'
+  ).join('');
+}
 
  const thresholds = [3.5, 4.5, 5.5, 6.5, 7.5];
 
@@ -189,12 +198,7 @@ function calculateAccuracy(market) {
 }
 
 
- box.innerHTML=scores.map((s,i)=>
-  '<div class="result">'+(i+1)+'. '+s.home+' - '+s.away+
-  ' <b>('+s.total+' goals)</b></div>'
- ).join('');
-}
-
+ 
 function showAnalysis(scores){
  const box=document.getElementById('results');
 
