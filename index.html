@@ -110,6 +110,14 @@ const KEY='footballAnalyzer_v1';
 let state={scores:[],historical:[],predictions:[]};
 try{state={...state,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
 const $=id=>document.getElementById(id);
+// Working navigation between the four app screens.
+document.querySelectorAll('[data-tab]').forEach(button=>{
+ button.addEventListener('click',()=>{
+  document.querySelectorAll('.tab').forEach(tab=>tab.classList.toggle('active',tab===button));
+  document.querySelectorAll('main section').forEach(section=>section.classList.toggle('active',section.id===button.dataset.tab));
+  if(button.dataset.tab==='analysis')render();
+ });
+});
 function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
 function total(s){return Number(s.home)+Number(s.away)}
 function pct(n,d){return d?((n/d)*100).toFixed(1)+'%':'—'}
