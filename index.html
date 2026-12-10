@@ -1,515 +1,181 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="theme-color" content="#080d18">
-<title>Football Analyzer V2</title>
-
-<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
-
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101827">
+<link rel="manifest" href="manifest.webmanifest">
+<title>Football Analyzer</title>
 <style>
-*{box-sizing:border-box}
-body{
- margin:0;padding:15px;background:#080d18;
- color:white;font-family:Arial,sans-serif
-}
-h1{color:#20d68a;font-size:25px}
-h2{font-size:19px}
-p{color:#aab4c6}
-.card{
- background:#121c2d;padding:16px;
- border-radius:13px;margin:15px 0
-}
-input,textarea{
- width:100%;padding:12px;margin:7px 0;
- background:#080d18;color:white;
- border:1px solid #39485e;border-radius:8px
-}
-textarea{height:130px}
-button{
- background:#16b879;color:white;border:0;
- padding:13px;border-radius:8px;
- font-weight:bold;width:100%;margin:6px 0
-}
-button.danger{background:#b83245}
-button.secondary{background:#34445c}
-.result{
- background:#202c40;padding:13px;
- border-radius:9px;margin:9px 0
-}
-.green{border-left:5px solid #00e676}
-.red{border-left:5px solid #ff4545}
-.yellow{border-left:5px solid #ffc107}
-.green b{color:#00e676}
-.red b{color:#ff5555}
-.yellow b{color:#ffc107}
-.small{font-size:12px;color:#9daabd}
-.stat{
- background:#202c40;padding:12px;
- border-radius:9px;text-align:center
-}
-.grid{
- display:grid;grid-template-columns:1fr 1fr;
- gap:9px
-}
-.big{font-size:25px;font-weight:bold;color:#20d68a}
-#preview img{
- width:100%;border-radius:8px;margin-top:9px
-}
+:root{--bg:#0b1220;--panel:#121d2e;--panel2:#18263a;--line:#293a52;--text:#edf4ff;--muted:#9fb0c7;--green:#36d399;--red:#fb7185;--amber:#fbbf24;--blue:#60a5fa}
+*{box-sizing:border-box}body{margin:0;background:linear-gradient(180deg,#0b1220,#101a2b);color:var(--text);font:15px system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+header{padding:22px 16px 14px;max-width:1000px;margin:auto}h1{font-size:25px;margin:0 0 5px}header p{margin:0;color:var(--muted);font-size:13px}
+main{max-width:1000px;margin:auto;padding:0 14px 40px}.tabs{display:flex;gap:8px;overflow:auto;padding:8px 0 14px;position:sticky;top:0;background:#0d1726;z-index:5}
+.tab{white-space:nowrap;border:1px solid var(--line);background:var(--panel);color:var(--muted);padding:10px 13px;border-radius:12px;font-weight:650}
+.tab.active{background:#1d3551;color:#fff;border-color:#3c6791}
+section{display:none}section.active{display:block}.card{background:linear-gradient(145deg,var(--panel),#101a29);border:1px solid var(--line);border-radius:16px;padding:16px;margin:0 0 13px;box-shadow:0 8px 25px #0002}
+h2{font-size:17px;margin:0 0 12px}h3{font-size:14px;margin:0 0 9px;color:#dce9fa}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+label{display:block;color:var(--muted);font-size:12px;margin:0 0 5px}input,textarea,select{width:100%;border:1px solid var(--line);border-radius:10px;background:#0b1422;color:var(--text);padding:11px;font:inherit;min-width:0}
+textarea{min-height:100px;resize:vertical}.btn{border:0;border-radius:11px;padding:11px 14px;font-weight:750;background:#2563a6;color:white;font-size:14px}.btn.secondary{background:#26364b;color:#e5efff;border:1px solid var(--line)}.btn.green{background:#087b5b}.btn.red{background:#8f3042}.btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.small{font-size:12px;color:var(--muted);line-height:1.5}.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:9px}.stat{background:#0b1524;border:1px solid var(--line);border-radius:12px;padding:12px}.stat b{display:block;font-size:23px;margin-top:4px}.market{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:11px 0;border-bottom:1px solid var(--line)}.market:last-child{border:0}.pill{font-size:12px;padding:5px 9px;border-radius:99px;background:#23334a;color:#dbeafe}.good{color:var(--green)}.bad{color:var(--red)}.warn{color:var(--amber)}
+table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;padding:9px 7px;border-bottom:1px solid var(--line);white-space:nowrap}th{color:var(--muted);font-weight:600} .tablewrap{overflow:auto}
+.scorechip{display:inline-block;background:#23364d;padding:6px 9px;border-radius:8px;margin:4px 4px 0 0;font-weight:700}
+.progress{height:7px;background:#26364b;border-radius:20px;overflow:hidden;margin-top:7px}.progress span{display:block;height:100%;background:var(--green)}
+.notice{padding:10px 12px;border-radius:10px;background:#17283d;color:#c5d8ef;font-size:12px;line-height:1.5}
+@media(min-width:700px){.grid{grid-template-columns:repeat(4,minmax(0,1fr))}.stats{grid-template-columns:repeat(4,1fr)}}
 </style>
 </head>
-
 <body>
+<header><h1>⚽ Football Analyzer</h1><p>Screenshot scanner • Over markets 4.5–10.5 • Historical testing</p></header>
+<main>
+<nav class="tabs">
+<button class="tab active" data-tab="scan">Scanner</button><button class="tab" data-tab="analysis">Analysis</button><button class="tab" data-tab="history">Historical data</button><button class="tab" data-tab="accuracy">Accuracy</button>
+</nav>
 
-<h1>⚽ FOOTBALL ANALYZER V2</h1>
-<p>OCR • Probability • Over Goals • Staking • History</p>
-
+<section id="scan" class="active">
 <div class="card">
-<h2>1. Upload Screenshots</h2>
-<input type="file" id="files" accept="image/*" multiple>
-<div id="preview"></div>
-<button onclick="analyzeImages()">READ SCREENSHOTS</button>
-<p id="status">Waiting for screenshots...</p>
+<h2>1. Screenshot scanner</h2>
+<label>Select one or more result screenshots</label><input id="images" type="file" accept="image/*" multiple>
+<div class="btnrow"><button class="btn" id="scanBtn">Read screenshots (OCR)</button><button class="btn secondary" id="clearOcr">Clear</button></div>
+<p class="small" id="ocrStatus">OCR needs an internet connection the first time it loads. Always check extracted scores before saving.</p>
+<label style="margin-top:12px">Recognized text (editable)</label><textarea id="ocrText" placeholder="OCR text will appear here..."></textarea>
+<div class="btnrow"><button class="btn secondary" id="extractBtn">Extract scorelines</button></div>
 </div>
-
 <div class="card">
-<h2>2. OCR Extracted Text</h2>
-<textarea id="ocr" placeholder="Extracted text will appear here..."></textarea>
-<button class="secondary" onclick="analyzeText()">ANALYZE TEXT AGAIN</button>
+<h2>2. Detected scores</h2>
+<div id="detected" class="small">No scores detected yet.</div>
+<div class="btnrow"><button class="btn green" id="saveScores">Save checked scores to analysis</button></div>
+<p class="small">Score extraction is a helper, not a guarantee. Correct any wrong score before saving.</p>
 </div>
-
 <div class="card">
-<h2>3. Detected Scores</h2>
-<p id="sample">No matches detected.</p>
-<div id="scores"></div>
-</div>
-
-<div class="card">
-<h2>4. Goal Statistics</h2>
+<h2>3. Add a score manually</h2>
 <div class="grid">
- <div class="stat">
-  <p>Minimum Goals</p>
-  <div class="big" id="minimum">-</div>
- </div>
- <div class="stat">
-  <p>Maximum Goals</p>
-  <div class="big" id="maximum">-</div>
- </div>
- <div class="stat">
-  <p>Average Goals</p>
-  <div class="big" id="average">-</div>
- </div>
- <div class="stat">
-  <p>Most Frequent</p>
-  <div class="big" id="frequent">-</div>
- </div>
+<div><label>Home goals</label><input id="homeGoals" type="number" min="0" step="1" placeholder="e.g. 3"></div>
+<div><label>Away goals</label><input id="awayGoals" type="number" min="0" step="1" placeholder="e.g. 2"></div>
 </div>
-<div id="distribution"></div>
+<div class="btnrow"><button class="btn" id="addManual">Add score</button></div>
 </div>
+</section>
 
+<section id="analysis">
 <div class="card">
-<h2>5. FULL TIME OVER ANALYSIS</h2>
-<p class="small">Enter the available market odds to check historical value.</p>
-<div id="results">Upload screenshots to begin.</div>
+<h2>Over analysis (starts at Over 4.5)</h2>
+<div class="stats">
+<div class="stat"><span class="small">Matches in sample</span><b id="sampleN">0</b></div>
+<div class="stat"><span class="small">Average actual goals</span><b id="meanGoals">—</b></div>
+<div class="stat"><span class="small">Highest total</span><b id="maxGoals">—</b></div>
+<div class="stat"><span class="small">Over 4.5 hit rate</span><b id="over45">—</b></div>
 </div>
-
+<div id="markets" style="margin-top:12px"><p class="small">Add scores in Scanner to calculate market frequencies.</p></div>
+<div class="notice" style="margin-top:12px">These percentages are historical frequencies from the scores entered. They are not guaranteed future probabilities and do not automatically mean a bet should be placed.</div>
+</div>
 <div class="card">
-<h2>6. Prediction Accuracy</h2>
-<p class="small">Record actual match totals to evaluate previous predictions.</p>
-<div id="accuracy">No predictions recorded.</div>
+<h2>Green / Red signal note</h2>
+<p class="small">This first build calculates goal totals from verified scorelines. It does not yet identify green/red box colours reliably from screenshots. Use OCR text and manually verify scores.</p>
 </div>
+</section>
 
+<section id="history">
 <div class="card">
-<h2>7. Analysis History</h2>
-<button onclick="showHistory()">VIEW HISTORY</button>
-<button class="danger" onclick="clearHistory()">CLEAR HISTORY</button>
-<div id="history"></div>
+<h2>Historical dataset entry</h2>
+<p class="small">Enter the figures from your notebook: actual score, O4.5 percentage, O8.5 percentage and Average (A). Percentages are entered as 0–100.</p>
+<div class="grid">
+<div><label>Home goals</label><input id="hHome" type="number" min="0" placeholder="e.g. 4"></div>
+<div><label>Away goals</label><input id="hAway" type="number" min="0" placeholder="e.g. 4"></div>
+<div><label>O4.5 (%)</label><input id="hO45" type="number" min="0" max="100" step="0.1" placeholder="e.g. 76"></div>
+<div><label>O8.5 (%)</label><input id="hO85" type="number" min="0" max="100" step="0.1" placeholder="e.g. 0"></div>
+<div><label>Average A</label><input id="hAvg" type="number" min="0" step="0.01" placeholder="e.g. 5.33"></div>
 </div>
-
+<div class="btnrow"><button class="btn green" id="addHistorical">Save historical row</button><button class="btn secondary" id="exportCsv">Export CSV</button></div>
+</div>
 <div class="card">
-<h2>Analysis Rules</h2>
-<p>🟢 GREEN = Historical frequency ≥ 70%</p>
-<p>🟡 YELLOW = Historical frequency 50–69.9%</p>
-<p>🔴 RED = Historical frequency below 50%</p>
-<p class="small">
-Minimum 20 matches recommended before considering a stake.
-Historical frequency does not guarantee future results.
-OCR results should be checked for errors.
-</p>
+<h2>Saved historical rows</h2><div class="tablewrap"><table><thead><tr><th>Score</th><th>Total</th><th>O4.5</th><th>O8.5</th><th>A</th><th></th></tr></thead><tbody id="historicalRows"><tr><td colspan="6" class="small">No historical rows yet.</td></tr></tbody></table></div>
 </div>
+</section>
 
+<section id="accuracy">
+<div class="card">
+<h2>Prediction accuracy tracker</h2>
+<p class="small">Record a prediction and enter the final score after the match. Accuracy is calculated only from saved predictions.</p>
+<div class="grid">
+<div><label>Market</label><select id="predMarket"><option>Over 4.5</option><option>Over 5.5</option><option>Over 6.5</option><option>Over 7.5</option><option>Over 8.5</option><option>Over 9.5</option><option>Over 10.5</option></select></div>
+<div><label>Predicted probability (%)</label><input id="predProb" type="number" min="0" max="100" step="0.1" placeholder="e.g. 72"></div>
+<div><label>Actual home goals</label><input id="predHome" type="number" min="0" placeholder="e.g. 3"></div>
+<div><label>Actual away goals</label><input id="predAway" type="number" min="0" placeholder="e.g. 2"></div>
+</div>
+<div class="btnrow"><button class="btn" id="savePrediction">Save completed prediction</button></div>
+</div>
+<div class="card"><h2>Accuracy summary</h2><div id="accuracySummary" class="small">No predictions recorded.</div></div>
+<div class="card"><h2>Prediction records</h2><div class="tablewrap"><table><thead><tr><th>Market</th><th>Prob.</th><th>Score</th><th>Result</th><th></th></tr></thead><tbody id="predictionRows"><tr><td colspan="5" class="small">No records yet.</td></tr></tbody></table></div></div>
+</section>
+<div class="card">
+<div class="btnrow"><button class="btn secondary" id="backup">Download backup</button><button class="btn red" id="reset">Reset all app data</button></div>
+<p class="small">Data is stored on this device/browser. Download a backup regularly. Clearing browser data may erase saved records.</p>
+</div>
+</main>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
-const filesInput = document.getElementById('files');
-let selectedFiles = [];
-let currentScores = [];
-
-filesInput.addEventListener('change', function(){
- selectedFiles = Array.from(this.files);
- const preview = document.getElementById('preview');
- preview.innerHTML = '';
-
- selectedFiles.forEach(file => {
-  const img = document.createElement('img');
-  img.src = URL.createObjectURL(file);
-  preview.appendChild(img);
- });
-});
-
-function extractScores(text){
- const matches = [];
- const regex = /(?<!\d)(\d{1,2})\s*[-:–]\s*(\d{1,2})(?!\d)/g;
- let match;
-
- while((match = regex.exec(text)) !== null){
-  const home = Number(match[1]);
-  const away = Number(match[2]);
-
-  if(home <= 15 && away <= 15){
-   matches.push({
-    home:home,
-    away:away,
-    total:home+away
-   });
-  }
- }
- return matches;
+const KEY='footballAnalyzer_v1';
+let state={scores:[],historical:[],predictions:[]};
+try{state={...state,...JSON.parse(localStorage.getItem(KEY)||'{}')}}catch(e){}
+const $=id=>document.getElementById(id);
+function persist(){localStorage.setItem(KEY,JSON.stringify(state));render()}
+function total(s){return Number(s.home)+Number(s.away)}
+function pct(n,d){return d?((n/d)*100).toFixed(1)+'%':'—'}
+function render(){
+ $('sampleN').textContent=state.scores.length;
+ const totals=state.scores.map(total);
+ $('meanGoals').textContent=totals.length?(totals.reduce((a,b)=>a+b,0)/totals.length).toFixed(2):'—';
+ $('maxGoals').textContent=totals.length?Math.max(...totals):'—';
+ $('over45').textContent=pct(totals.filter(x=>x>=5).length,totals.length);
+ const thresholds=[4.5,5.5,6.5,7.5,8.5,9.5,10.5];
+ $('markets').innerHTML=totals.length?thresholds.map(t=>{let n=totals.filter(x=>x>t).length;return `<div class="market"><div><b>Over ${t}</b><div class="small">${n} of ${totals.length} matches</div><div class="progress"><span style="width:${n/totals.length*100}%"></span></div></div><b>${pct(n,totals.length)}</b></div>`}).join(''):'<p class="small">Add scores in Scanner to calculate market frequencies.</p>';
+ $('historicalRows').innerHTML=state.historical.length?state.historical.map((r,i)=>`<tr><td>${r.home}-${r.away}</td><td>${r.home+r.away}</td><td>${r.o45}%</td><td>${r.o85}%</td><td>${r.avg}</td><td><button class="btn red" style="padding:6px 8px" onclick="deleteHistorical(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="6" class="small">No historical rows yet.</td></tr>';
+ const grouped={};state.predictions.forEach(p=>{grouped[p.market]??={n:0,hit:0};grouped[p.market].n++;if(p.hit)grouped[p.market].hit++});
+ $('accuracySummary').innerHTML=Object.keys(grouped).length?Object.entries(grouped).map(([m,v])=>`<div class="market"><b>${m}</b><b>${pct(v.hit,v.n)} <span class="small">(${v.hit}/${v.n})</span></b></div>`).join(''):'No predictions recorded.';
+ $('predictionRows').innerHTML=state.predictions.length?state.predictions.map((p,i)=>`<tr><td>${p.market}</td><td>${p.prob}%</td><td>${p.home}-${p.away}</td><td class="${p.hit?'good':'bad'}">${p.hit?'HIT':'MISS'}</td><td><button class="btn red" style="padding:6px 8px" onclick="deletePrediction(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="5" class="small">No records yet.</td></tr>';
 }
-
-async function analyzeImages(){
- if(!selectedFiles.length){
-  alert('Please upload screenshots first.');
-  return;
- }
-
- const status = document.getElementById('status');
- const ocr = document.getElementById('ocr');
-
- let fullText = '';
- let worker;
-
- try{
-  status.textContent = 'Loading OCR engine...';
-
-  worker = await Tesseract.createWorker('eng');
-
-  for(let i=0;i<selectedFiles.length;i++){
-   status.textContent =
-    'Reading image '+(i+1)+' of '+selectedFiles.length;
-
-   const response = await worker.recognize(selectedFiles[i]);
-
-   fullText += '\n--- IMAGE '+(i+1)+' ---\n';
-   fullText += response.data.text + '\n';
-  }
-
-  ocr.value = fullText;
-  currentScores = extractScores(fullText);
-
-  displayAll();
-
-  status.textContent = 'Analysis completed!';
-
- }catch(error){
-  status.textContent = 'OCR Error: '+error.message;
-
- }finally{
-  if(worker){
-   await worker.terminate();
-  }
- }
+function addScore(home,away){if(!Number.isInteger(home)||!Number.isInteger(away)||home<0||away<0)return alert('Enter valid whole-number scores.');state.scores.push({home,away});persist()}
+function extractScores(){
+ const txt=$('ocrText').value;const regex=/(?<!\d)(\d{1,2})\s*[-:–]\s*(\d{1,2})(?!\d)/g;let m,arr=[];
+ while((m=regex.exec(txt))!==null){let h=+m[1],a=+m[2];if(h<=20&&a<=20)arr.push({home:h,away:a})}
+ const unique=[];arr.forEach(s=>{if(!unique.some(x=>x.home===s.home&&x.away===s.away))unique.push(s)});
+ $('detected').innerHTML=unique.length?unique.map((s,i)=>`<label style="display:inline-flex;align-items:center;gap:5px;margin:5px 8px 5px 0;color:var(--text)"><input type="checkbox" class="detcheck" data-i="${i}" checked style="width:auto">${s.home}-${s.away}</label>`).join(''):'No scorelines found. Add scores manually or correct OCR text.';
+ window.detectedScores=unique;
 }
-
-function analyzeText(){
- const text = document.getElementById('ocr').value;
- currentScores = extractScores(text);
- displayAll();
-}
-
-function displayAll(){
- showScores(currentScores);
- showStatistics(currentScores);
- showAnalysis(currentScores);
- showAccuracy();
-}
-
-function showScores(scores){
- const box = document.getElementById('scores');
-
- document.getElementById('sample').textContent =
-  'Sample size: '+scores.length+' matches';
-
- if(!scores.length){
-  box.textContent = 'No recognizable scores found.';
-  return;
- }
-
- box.innerHTML = scores.map((s,i)=>
-  '<div class="result">'+
-  (i+1)+'. '+s.home+' - '+s.away+
-  ' <b>('+s.total+' goals)</b></div>'
- ).join('');
-}
-
-function showStatistics(scores){
- if(!scores.length){
-  ['minimum','maximum','average','frequent'].forEach(id=>{
-   document.getElementById(id).textContent='-';
-  });
-  document.getElementById('distribution').innerHTML='';
-  return;
- }
-
- const totals = scores.map(s=>s.total);
- const minimum = Math.min(...totals);
- const maximum = Math.max(...totals);
- const average = totals.reduce((a,b)=>a+b,0)/totals.length;
-
- const frequency = {};
- totals.forEach(total=>{
-  frequency[total] = (frequency[total] || 0)+1;
- });
-
- const mostFrequent = Object.keys(frequency).sort((a,b)=>
-  frequency[b]-frequency[a] || Number(a)-Number(b)
- )[0];
-
- document.getElementById('minimum').textContent=minimum;
- document.getElementById('maximum').textContent=maximum;
- document.getElementById('average').textContent=average.toFixed(2);
- document.getElementById('frequent').textContent=mostFrequent;
-
- let html='<h3>Goal Distribution</h3>';
-
- Object.keys(frequency).sort((a,b)=>a-b).forEach(goal=>{
-  const percentage=frequency[goal]/scores.length*100;
-
-  html+='<div class="result">'+
-   goal+' goals: <b>'+frequency[goal]+'</b> matches ('+
-   percentage.toFixed(1)+'%)</div>';
- });
-
- document.getElementById('distribution').innerHTML=html;
-}
-
-const markets = [3.5,4.5,5.5,6.5,7.5,8.5,9.5,10.5];
-
-function showAnalysis(scores){
- const box=document.getElementById('results');
-
- if(!scores.length){
-  box.textContent='No scores available for analysis.';
-  return;
- }
-
- let html='<p>Sample size: <b>'+scores.length+' matches</b></p>';
-
- markets.forEach(threshold=>{
-  const wins=scores.filter(s=>s.total>threshold).length;
-  const probability=wins/scores.length*100;
-
-  let color='red';
-  let status='RED';
-
-  if(probability>=70){
-   color='green';
-   status='GREEN';
-  }else if(probability>=50){
-   color='yellow';
-   status='YELLOW';
-  }
-
-  let decision='NO STAKE';
-
-  if(scores.length>=20 && probability>=70){
-   decision='CONSIDER ONLY IF ODDS HAVE VALUE';
-  }else if(scores.length<20){
-   decision='INSUFFICIENT DATA';
-  }
-
-  html+=`
-   <div class="result ${color}">
-    <b>${status} — OVER ${threshold}</b>
-    <h2>${probability.toFixed(1)}%</h2>
-    ${wins} of ${scores.length} matches
-    <p>Historical frequency</p>
-    <label>Market odds:</label>
-    <input type="number" id="odds-${threshold}"
-     placeholder="Enter odds e.g. 1.80" step="0.01" min="1.01"
-     oninput="checkOdds(${threshold},${probability},${scores.length})">
-    <div id="decision-${threshold}">
-     ${decision}
-    </div>
-    <button onclick="recordPrediction(${threshold},${probability})">
-     RECORD PREDICTION
-    </button>
-   </div>`;
- });
-
- box.innerHTML=html;
-}
-
-function checkOdds(threshold,probability,sample){
- const input=document.getElementById('odds-'+threshold);
- const output=document.getElementById('decision-'+threshold);
- const odds=Number(input.value);
-
- if(!odds || odds<=1){
-  output.textContent='Enter valid odds.';
-  return;
- }
-
- if(sample<20){
-  output.textContent='NO STAKE — insufficient data.';
-  return;
- }
-
- const fairOdds=100/probability;
-
- if(probability>=70 && odds>fairOdds*1.05){
-  output.textContent='VALUE INDICATED — consider cautiously.';
- }else{
-  output.textContent='NO STAKE — insufficient historical value.';
- }
-}
-
-function getPredictions(){
- return JSON.parse(localStorage.getItem('footballPredictions')||'[]');
-}
-
-function recordPrediction(threshold,probability){
- const oddsInput=document.getElementById('odds-'+threshold);
- const odds=Number(oddsInput.value);
-
- if(!odds || odds<=1){
-  alert('Enter valid market odds first.');
-  return;
- }
-
- const predictions=getPredictions();
-
- predictions.unshift({
-  id:Date.now(),
-  market:'Over '+threshold,
-  probability:probability,
-  odds:odds,
-  actual:null,
-  date:new Date().toLocaleString()
- });
-
- localStorage.setItem('footballPredictions',JSON.stringify(predictions));
-
- alert('Prediction recorded!');
- showAccuracy();
-}
-
-function showAccuracy(){
- const box=document.getElementById('accuracy');
- const predictions=getPredictions();
-
- if(!predictions.length){
-  box.textContent='No predictions recorded.';
-  return;
- }
-
- const completed=predictions.filter(p=>p.actual!==null);
-
- let html='<p>Total predictions: '+predictions.length+'</p>';
-
- if(completed.length){
-  const correct=completed.filter(p=>
-   p.actual>Number(p.market.replace('Over ',''))
-  ).length;
-
-  html+='<h3>Recorded accuracy: '+
-   (correct/completed.length*100).toFixed(1)+'%</h3>';
-  html+='<p>Completed: '+completed.length+'</p>';
- }else{
-  html+='<p>No completed predictions yet.</p>';
- }
-
- html+=predictions.map(p=>`
-  <div class="result">
-   <b>${p.market}</b> — ${p.probability.toFixed(1)}%
-   <p>Odds: ${p.odds} | ${p.date}</p>
-   ${p.actual===null?
-    '<button onclick="completePrediction('+p.id+')">ENTER ACTUAL TOTAL</button>':
-    '<p>Actual goals: '+p.actual+'</p>'}
-  </div>
- `).join('');
-
- box.innerHTML=html;
-}
-
-function completePrediction(id){
- const actual=prompt('Enter actual full-time total goals:');
-
- if(actual===null || actual.trim()==='' ||
-    !Number.isInteger(Number(actual)) || Number(actual)<0){
-  alert('Enter a valid whole number.');
-  return;
- }
-
- const predictions=getPredictions();
- const item=predictions.find(p=>p.id===id);
-
- if(item){
-  item.actual=Number(actual);
-  localStorage.setItem('footballPredictions',JSON.stringify(predictions));
-  showAccuracy();
- }
-}
-
-function saveHistory(scores){
- const history=JSON.parse(localStorage.getItem('footballHistory')||'[]');
-
- history.unshift({
-  date:new Date().toLocaleString(),
-  scores:scores
- });
-
- localStorage.setItem('footballHistory',JSON.stringify(history.slice(0,50)));
-}
-
-function showHistory(){
- const history=JSON.parse(localStorage.getItem('footballHistory')||'[]');
- const box=document.getElementById('history');
-
- if(!history.length){
-  box.textContent='No saved analysis.';
-  return;
- }
-
- box.innerHTML=history.map((item,i)=>
-  '<div class="result"><b>'+(i+1)+'. '+item.date+'</b>'+
-  '<p>'+item.scores.length+' matches</p>'+
-  '<p>'+item.scores.map(s=>s.home+'-'+s.away).join(', ')+'</p></div>'
- ).join('');
-}
-
-function clearHistory(){
- if(confirm('Delete all analysis history?')){
-  localStorage.removeItem('footballHistory');
-  showHistory();
- }
-}
-
-function saveCurrentAnalysis(){
- if(!currentScores.length)return;
- saveHistory(currentScores);
-}
-
-const originalDisplayAll=displayAll;
-
-displayAll=function(){
- originalDisplayAll();
- if(currentScores.length){
-  saveCurrentAnalysis();
- }
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
+$('extractBtn').onclick=extractScores;
+$('clearOcr').onclick=()=>{$('ocrText').value='';$('detected').textContent='No scores detected yet.';window.detectedScores=[]};
+$('scanBtn').onclick=async()=>{
+ const files=[...$('images').files];if(!files.length)return alert('Choose screenshot images first.');
+ if(!window.Tesseract)return alert('OCR library did not load. Check internet connection and try again.');
+ $('ocrStatus').textContent='Reading screenshots...';
+ try{let all='';for(let i=0;i<files.length;i++){ $('ocrStatus').textContent=`Reading image ${i+1}/${files.length}...`;let result=await Tesseract.recognize(files[i],'eng');all+=result.data.text+'\\n';}
+ $('ocrText').value=all;$('ocrStatus').textContent='OCR finished. Check the text, then extract scorelines.';extractScores();
+ }catch(e){$('ocrStatus').textContent='OCR failed. Try a clearer image or enter scores manually.'}
 };
-
-showAccuracy();
+$('saveScores').onclick=()=>{let checks=[...document.querySelectorAll('.detcheck:checked')];if(!checks.length)return alert('Select detected scores first.');checks.forEach(c=>{let s=window.detectedScores[+c.dataset.i];state.scores.push(s)});persist();alert('Selected scores saved to analysis.')};
+$('addManual').onclick=()=>{let h=+$('homeGoals').value,a=+$('awayGoals').value;if($('homeGoals').value===''||$('awayGoals').value==='')return alert('Enter both scores.');addScore(h,a);$('homeGoals').value='';$('awayGoals').value=''};
+$('addHistorical').onclick=()=>{
+ let ids=['hHome','hAway','hO45','hO85','hAvg'];if(ids.some(id=>$(id).value===''))return alert('Fill all five fields.');
+ let [home,away,o45,o85,avg]=ids.map(id=>Number($(id).value));
+ if(![home,away].every(Number.isInteger)||home<0||away<0||o45<0||o45>100||o85<0||o85>100||avg<0)return alert('Check the values entered.');
+ state.historical.push({home,away,o45,o85,avg});ids.forEach(id=>$(id).value='');persist();
+};
+window.deleteHistorical=i=>{state.historical.splice(i,1);persist()};
+$('savePrediction').onclick=()=>{
+ let market=$('predMarket').value,prob=Number($('predProb').value),h=Number($('predHome').value),a=Number($('predAway').value);
+ if($('predProb').value===''||$('predHome').value===''||$('predAway').value===''||prob<0||prob>100||!Number.isInteger(h)||!Number.isInteger(a)||h<0||a<0)return alert('Enter valid probability and final score.');
+ let threshold=Number(market.replace('Over ',''));state.predictions.push({market,prob,home:h,away:a,hit:h+a>threshold});persist();
+ ['predProb','predHome','predAway'].forEach(id=>$(id).value='');
+};
+window.deletePrediction=i=>{state.predictions.splice(i,1);persist()};
+$('exportCsv').onclick=()=>{let rows=[['home','away','total','o45_percent','o85_percent','average'],...state.historical.map(r=>[r.home,r.away,r.home+r.away,r.o45,r.o85,r.avg])];download('historical_data.csv',rows.map(r=>r.join(',')).join('\\n'))};
+$('backup').onclick=()=>download('football_analyzer_backup.json',JSON.stringify(state,null,2));
+$('reset').onclick=()=>{if(confirm('Delete all scores, historical data and predictions from this device?')){state={scores:[],historical:[],predictions:[]};persist()}};
+function download(name,content){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
+if('serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register('./sw.js').catch(()=>{}));
+render();
 </script>
-
-</body>
-</html>
+</body></html>
