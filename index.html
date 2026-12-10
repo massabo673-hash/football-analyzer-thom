@@ -1,80 +1,163 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="sw">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#101827">
-<meta name="description" content="Automatic football results screenshot reader and goals statistics analyzer">
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#0b1424">
 <title>Football Analyzer</title>
 <style>
-:root{--bg:#0b1220;--panel:#131f32;--panel2:#1b2a40;--text:#edf3fb;--muted:#a8b6c9;--line:#2b3b52;--green:#22c55e;--yellow:#facc15;--red:#ef4444;--blue:#60a5fa}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:15px system-ui,Arial,sans-serif}main{max-width:1000px;margin:auto;padding:14px}.top{padding:16px 4px}.top h1{margin:0 0 5px;font-size:25px}.sub,.hint{color:var(--muted);font-size:13px;line-height:1.5}.card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:14px;margin:12px 0}h2{font-size:17px;margin:0 0 11px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}button,.filebtn{background:#2563eb;color:white;border:0;border-radius:9px;padding:11px 14px;font-weight:650;cursor:pointer}button.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}button:disabled{opacity:.5;cursor:wait}.filebtn{display:inline-block}input[type=file]{display:none}textarea{width:100%;min-height:105px;background:#0b1525;color:var(--text);border:1px solid var(--line);border-radius:9px;padding:11px;resize:vertical}.progress{height:8px;background:#26364d;border-radius:9px;overflow:hidden;margin-top:10px}.bar{height:100%;width:0;background:var(--blue);transition:width .2s}.status{font-size:13px;color:var(--muted);margin-top:8px;white-space:pre-wrap}.tablewrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:650px;font-size:13px}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-weight:600}.risk{font-weight:750;white-space:nowrap}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}.pill{display:inline-block;padding:4px 8px;border-radius:20px;background:var(--panel2);font-size:12px;margin:2px}#pasteArea{min-height:55px;padding:12px;border:1px dashed #52647d;border-radius:9px;margin-top:10px;color:var(--muted);outline:none}.legend{display:flex;gap:12px;flex-wrap:wrap;margin:8px 0}.legend span{font-size:12px;font-weight:700}.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{background:var(--panel2);padding:12px;border-radius:10px}.stat small{display:block;color:var(--muted);font-size:12px}.stat strong{font-size:19px;display:block;margin-top:4px}footer{color:var(--muted);font-size:11px;text-align:center;padding:18px}@media(min-width:650px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+:root{color-scheme:dark;--bg:#0b1424;--panel:#142238;--panel2:#1a2b43;--line:#263b56;--muted:#9aacc2;--text:#edf4ff;--green:#22c777;--yellow:#f4ca45;--red:#ff646e;--blue:#67a9ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+main{max-width:900px;margin:auto;padding:18px 12px 35px}.top{padding:8px 2px 16px}.top h1{font-size:23px;margin:0 0 4px}.top p{margin:0;color:var(--muted)}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:15px;margin:12px 0;overflow:hidden}
+h2{font-size:16px;margin:0 0 12px}.sub{color:var(--muted);font-size:12px;margin:-6px 0 12px}
+.actions{display:flex;gap:9px;flex-wrap:wrap}.btn{border:0;border-radius:9px;padding:11px 14px;background:#2867b7;color:white;font-weight:700;font-size:13px;cursor:pointer}.btn.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}.btn:disabled{opacity:.5}
+.drop{border:1px dashed #55708f;border-radius:10px;padding:18px;text-align:center;color:var(--muted);margin-bottom:10px}
+input[type=file]{display:none}.status{color:var(--muted);font-size:12px;margin-top:10px;min-height:18px}
+.match-list{display:flex;flex-wrap:wrap;gap:7px;margin-top:12px}.match{background:var(--panel2);border:1px solid var(--line);padding:6px 8px;border-radius:7px;font-size:12px;display:flex;gap:7px;align-items:center}.remove{color:#ff9298;background:none;border:0;font-size:16px;padding:0 2px;cursor:pointer}
+.stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.stat{background:var(--panel2);border-radius:9px;padding:11px}.stat small{display:block;color:var(--muted);font-size:11px}.stat strong{display:block;font-size:21px;margin-top:3px;font-variant-numeric:tabular-nums}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:430px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid var(--line);font-size:12px}th{color:var(--muted);font-weight:600}td strong{font-size:12px}
+.signal{font-weight:800;white-space:nowrap}.green{color:var(--green)}.yellow{color:var(--yellow)}.red{color:var(--red)}
+.decision{background:var(--panel2);border-radius:10px;padding:14px}.decision h3{font-size:19px;margin:6px 0}.pill{display:inline-block;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:800}.pill.green{background:#123c31}.pill.yellow{background:#463a17}.pill.red{background:#48242b}
+.note{font-size:11px;color:var(--muted);margin:12px 0 0}.empty{color:var(--muted);font-size:13px;padding:10px 0}
+.progress{height:5px;background:#263b56;border-radius:9px;overflow:hidden;margin-top:9px}.bar{height:100%;width:0;background:var(--blue);transition:width .2s}
+@media(min-width:600px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.card{padding:18px}main{padding-top:25px}}
 </style>
 </head>
-<body><main>
-<header class="top"><h1>⚽ Football Analyzer</h1><div class="sub">Automatic screenshot reading · Average & Expected Goals · Probability · Risk assessment</div></header>
+<body>
+<main>
+<header class="top"><h1>⚽ Football Analyzer</h1><p>Chambua historia ya matokeo kabla ya kufanya uamuzi.</p></header>
+
 <section class="card">
-<h2>1. Upload or paste screenshot</h2>
-<label class="filebtn" for="files">Choose screenshot(s)</label><input id="files" type="file" accept="image/*" multiple>
-<div class="hint" style="margin-top:9px">Chagua picha moja au nyingi. Unaweza pia kupaste screenshot kwenye eneo hapa chini. OCR inahitaji internet ili kupakia engine ya kusoma picha.</div>
-<div id="pasteArea" contenteditable="true">Paste screenshot here…</div>
-<div class="actions"><button id="scanBtn">Scan screenshots automatically</button><button class="secondary" id="clearBtn">Clear all</button></div>
-<div class="progress"><div class="bar" id="bar"></div></div><div class="status" id="status">Ready. Upload or paste match-results screenshots.</div>
+<h2>1. DETECTED MATCHES</h2>
+<p class="sub">Pakia screenshot au bandika picha. OCR itasoma score zenyewe.</p>
+<div class="drop" id="drop">Chagua screenshot au bandika picha hapa (Paste)</div>
+<div class="actions">
+<label class="btn" for="files">Upload screenshots</label>
+<button class="btn secondary" id="pasteBtn" type="button">Paste screenshot</button>
+<button class="btn secondary" id="clearBtn" type="button">Clear all</button>
+<input id="files" type="file" accept="image/*" multiple>
+</div>
+<div class="progress"><div class="bar" id="bar"></div></div>
+<div class="status" id="status">Tayari. Unaweza kupakia picha zaidi ya moja.</div>
+<div class="match-list" id="matches"><span class="empty">Bado hakuna mechi zilizosomeka.</span></div>
 </section>
-<section class="card"><h2>2. OCR recognised data</h2><textarea id="ocr" placeholder="Recognised text will appear here. You can edit it if OCR makes a mistake."></textarea><div class="actions"><button id="analyzeBtn">Analyze data</button><button class="secondary" id="manualBtn">Enter scores manually</button></div><div class="hint">Score format: 2-1, 2:1, 2–1. Kagua OCR ikiwa score imesomwa vibaya kabla ya kuamini matokeo.</div></section>
-<section class="card"><h2>3. Detected scores</h2><div id="scores" class="hint">No scores detected yet.</div></section>
-<section class="card"><h2>4. OVER ANALYSIS (0.5 – 10.5)</h2><div class="hint">Jedwali la kwanza: kila market ina idadi ya mechi, probability na risk classification.</div><div class="legend"><span class="green">GREEN = NON-RISK</span><span class="yellow">YELLOW = MEDIUM RISK</span><span class="red">RED = HIGH RISK</span></div><div class="tablewrap"><table><thead><tr><th>Market</th><th>Matches over</th><th>Probability</th><th>Risk / Signal</th></tr></thead><tbody id="overRows"><tr><td colspan="4">Upload screenshots to begin.</td></tr></tbody></table></div></section>
-<section class="card"><h2>5. COMPLETE ANALYSIS – ALL INDICATORS</h2><div id="summary" class="stats"><div class="stat"><small>Sample size</small><strong>—</strong></div><div class="stat"><small>Average goals</small><strong>—</strong></div><div class="stat"><small>Expected goals</small><strong>—</strong></div><div class="stat"><small>Stake recommendation</small><strong>—</strong></div></div><div class="hint" style="margin:10px 0">Jedwali la pili lina vipengele vyote vya takwimu; risk inaonyeshwa kwa kila kipengele.</div><div class="tablewrap"><table><thead><tr><th>Indicator</th><th>Result</th><th>Percentage / Detail</th><th>Risk / Signal</th></tr></thead><tbody id="detailRows"><tr><td colspan="4">Waiting for data.</td></tr></tbody></table></div></section>
-<section class="card"><h2>6. STAKE RECOMMENDATION</h2><div id="stake" class="hint">Recommendation will appear after analysis.</div><div class="hint" style="margin-top:8px">Expected Goals ni makadirio yanayotokana na wastani wa mechi ulizoweka na range ya goals zilizoonekana. Takwimu za nyuma hazihakikishi matokeo ya mechi ijayo.</div></section>
-<footer>Football Analyzer · Review OCR results before relying on the analysis.</footer>
+
+<section class="card">
+<h2>2. MATCH STATISTICS</h2>
+<div class="stats">
+<div class="stat"><small>Sample size</small><strong id="sample">0</strong></div>
+<div class="stat"><small>Average goals</small><strong id="average">—</strong></div>
+<div class="stat"><small>Expected goals</small><strong id="expected">—</strong></div>
+<div class="stat"><small>Minimum – Maximum</small><strong id="range">—</strong></div>
+</div>
+<p class="note">Expected Goals ni wastani wa jumla ya magoli kwenye mechi zilizosomeka. Huu ni makadirio ya kihistoria, si uhakika wa matokeo ya mechi ijayo.</p>
+</section>
+
+<section class="card">
+<h2>3. OVER ANALYSIS</h2>
+<p class="sub">Probability inaonyesha asilimia ya mechi za historia zilizovuka kila market.</p>
+<div class="table-wrap"><table>
+<thead><tr><th>Market</th><th>Matches over</th><th>Probability</th><th>Risk / Signal</th></tr></thead>
+<tbody id="analysis"><tr><td colspan="4" class="empty">Pakia screenshots ili kuanza analysis.</td></tr></tbody>
+</table></div>
+<p class="note">GREEN ≥ 70% · YELLOW 50–69.9% · RED chini ya 50%. Hizi ni takwimu za historia, si guarantee.</p>
+</section>
+
+<section class="card">
+<h2>4. FINAL DECISION</h2>
+<div class="decision" id="decision"><span class="pill red">NO DATA</span><h3>Subiri data</h3><div class="sub">Pakia screenshot zenye matokeo yanayosomeka ili kupata recommendation.</div></div>
+<p class="note">Recommendation hutolewa tu ikiwa kuna angalau mechi 5 na market imefikia probability ya 70%. GREEN haimaanishi bet haina hatari.</p>
+</section>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
 <script>
-'use strict';
 const $=id=>document.getElementById(id);
-let detectedScores=[];
-const markets=Array.from({length:11},(_,i)=>i+0.5);
-function setStatus(message,progress){$('status').textContent=message;if(progress!==undefined)$('bar').style.width=progress+'%'}
-function pct(count,total){return total?Math.round(count/total*1000)/10:0}
-function risk(probability){if(probability>=75)return{name:'GREEN · NON-RISK',cls:'green'};if(probability>=50)return{name:'YELLOW · MEDIUM RISK',cls:'yellow'};return{name:'RED · HIGH RISK',cls:'red'}}
-function parseScores(text){const found=[],re=/(?<![\d])(\d{1,2})\s*[-:–—]\s*(\d{1,2})(?![\d])/g;let match;while((match=re.exec(text))!==null){const home=Number(match[1]),away=Number(match[2]);if(home<=30&&away<=30)found.push({home,away,total:home+away,score:home+'-'+away})}return found}
-function showScores(){ $('scores').innerHTML=detectedScores.length?'<span class="pill">Matches detected: '+detectedScores.length+'</span><div style="margin-top:8px">'+detectedScores.map(s=>'<span class="pill">'+s.score+' · '+s.total+' goals</span>').join('')+'</div>':'No recognizable scores found. Edit OCR text or upload clearer screenshots.' }
-function emptyAnalysis(){ $('overRows').innerHTML='<tr><td colspan="4">No scores detected. Upload screenshots or enter scores.</td></tr>'; $('detailRows').innerHTML='<tr><td colspan="4">Waiting for data.</td></tr>'; $('summary').innerHTML='<div class="stat"><small>Sample size</small><strong>—</strong></div><div class="stat"><small>Average goals</small><strong>—</strong></div><div class="stat"><small>Expected goals</small><strong>—</strong></div><div class="stat"><small>Stake recommendation</small><strong>—</strong></div>'; $('stake').textContent='Recommendation will appear after analysis.' }
-function render(){
- const s=detectedScores;showScores();if(!s.length){emptyAnalysis();return}
- const n=s.length,totals=s.map(x=>x.total),homes=s.map(x=>x.home),aways=s.map(x=>x.away);
- const sum=arr=>arr.reduce((a,b)=>a+b,0),mean=arr=>sum(arr)/arr.length;
- const avg=mean(totals),min=Math.min(...totals),max=Math.max(...totals);
- const minHome=Math.min(...homes),maxHome=Math.max(...homes),minAway=Math.min(...aways),maxAway=Math.max(...aways);
- const countValue=(arr,value)=>arr.filter(x=>x===value).length;
- const marketData=markets.map(h=>{const count=totals.filter(x=>x>h).length,p=pct(count,n);return{h,count,p,r:risk(p)}});
- $('overRows').innerHTML=marketData.map(x=>`<tr><td><b>Over ${x.h.toFixed(1)}</b></td><td>${x.count}/${n}</td><td>${x.p}%</td><td class="risk ${x.r.cls}">${x.r.name}</td></tr>`).join('');
- const eligible=marketData.filter(x=>x.p>=75).sort((a,b)=>b.h-a.h),best=eligible[0];
- const recommendation=best?'CONSIDER OVER '+best.h.toFixed(1):'NO STAKE';
- const stakeRisk=best?risk(best.p):risk(0);
- $('summary').innerHTML=`<div class="stat"><small>Sample size</small><strong>${n} matches</strong></div><div class="stat"><small>Average goals</small><strong>${avg.toFixed(2)}</strong></div><div class="stat"><small>Expected goals</small><strong>${avg.toFixed(2)} (${min}–${max})</strong></div><div class="stat"><small>Stake recommendation</small><strong style="font-size:15px">${recommendation}</strong></div>`;
- const rows=[
-  ['Sample size',n+' matches','All detected scorelines',risk(100)],
-  ['Average Goals',avg.toFixed(2)+' goals','Mean total goals across '+n+' matches',risk(pct(totals.filter(x=>x>=avg).length,n))],
-  ['Expected Goals',avg.toFixed(2)+' goals',`Estimated total-goals level; observed range ${min}–${max}`,risk(pct(totals.filter(x=>x>=avg).length,n))],
-  ['Minimum match goals',min+' goals',countValue(totals,min)+' matches · '+pct(countValue(totals,min),n)+'%',risk(pct(countValue(totals,min),n))],
-  ['Maximum match goals',max+' goals',countValue(totals,max)+' matches · '+pct(countValue(totals,max),n)+'%',risk(pct(countValue(totals,max),n))],
-  ['Lowest home score',minHome+' goals',countValue(homes,minHome)+' matches · '+pct(countValue(homes,minHome),n)+'%',risk(pct(countValue(homes,minHome),n))],
-  ['Highest home score',maxHome+' goals',countValue(homes,maxHome)+' matches · '+pct(countValue(homes,maxHome),n)+'%',risk(pct(countValue(homes,maxHome),n))],
-  ['Lowest away score',minAway+' goals',countValue(aways,minAway)+' matches · '+pct(countValue(aways,minAway),n)+'%',risk(pct(countValue(aways,minAway),n))],
-  ['Highest away score',maxAway+' goals',countValue(aways,maxAway)+' matches · '+pct(countValue(aways,maxAway),n)+'%',risk(pct(countValue(aways,maxAway),n))],
-  ...marketData.map(x=>['Over '+x.h.toFixed(1),x.count+'/'+n+' matches',x.p+'% historical probability',x.r]),
-  ['Stake recommendation',recommendation,best?best.p+'% historical probability; highest qualifying market':'No Over market reached the 75% Non-Risk threshold',stakeRisk]
- ];
- $('detailRows').innerHTML=rows.map(x=>`<tr><td>${x[0]}</td><td>${x[1]}</td><td>${x[2]}</td><td class="risk ${x[3].cls}">${x[3].name}</td></tr>`).join('');
- $('stake').innerHTML=best?`<span class="risk ${stakeRisk.cls}">${recommendation}</span> — ${best.p}% historical probability. This is a statistical signal, not a guarantee.`:'<span class="risk red">NO STAKE · HIGH RISK</span> — hakuna market iliyofikia 75% probability (GREEN / NON-RISK) kwenye data hii.';
+let scores=[];
+const markets=[4.5,5.5,6.5,7.5,8.5,9.5,10.5];
+function setStatus(s){$('status').textContent=s}
+function parseScores(text){
+  const found=[];
+  // Read score pairs such as 2-1, 3:2, including OCR spaces around separators.
+  const re=/\b(\d{1,2})\s*[-:–—]\s*(\d{1,2})\b/g;
+  let m;
+  while((m=re.exec(text))!==null){
+    const a=Number(m[1]),b=Number(m[2]);
+    if(a<=30&&b<=30) found.push({home:a,away:b,total:a+b});
+  }
+  return found;
 }
-async function scanFiles(files){if(!files||!files.length)return;if(!window.Tesseract){setStatus('OCR engine haijapakia. Hakikisha internet kisha refresh page.');return}$('scanBtn').disabled=true;let all='';try{for(let i=0;i<files.length;i++){setStatus('Reading screenshot '+(i+1)+' of '+files.length+'…',Math.round(i/files.length*100));const result=await Tesseract.recognize(files[i],'eng',{logger:m=>{if(m.status==='recognizing text')setStatus('OCR '+(i+1)+'/'+files.length+' · '+Math.round(m.progress*100)+'%',Math.round((i+m.progress)/files.length*100))}});all+=(all?'\n':'')+result.data.text}$('ocr').value=all.trim();detectedScores=parseScores(all);render();setStatus('OCR complete. '+detectedScores.length+' score patterns detected. Review the text and analysis.',100)}catch(error){setStatus('OCR error: '+error.message+'. Try a clearer screenshot or enter scores manually.')}finally{$('scanBtn').disabled=false}}
-$('files').addEventListener('change',e=>scanFiles([...e.target.files]));
-$('scanBtn').addEventListener('click',()=>{if(!$('files').files.length){setStatus('Choose one or more screenshots first.');return}scanFiles([...$('files').files])});
-$('pasteArea').addEventListener('paste',e=>{const images=[...(e.clipboardData?.items||[])].filter(item=>item.type.startsWith('image/'));if(images.length){e.preventDefault();scanFiles(images.map(item=>item.getAsFile()))}});
-$('analyzeBtn').addEventListener('click',()=>{detectedScores=parseScores($('ocr').value);render();setStatus('Analysis updated from OCR text.')});
-$('manualBtn').addEventListener('click',()=>{const value=prompt('Andika scores kwa format 2-1, 3-2, 1-0. Tenganisha kwa comma au space:');if(value!==null){$('ocr').value=value;detectedScores=parseScores(value);render();setStatus('Manual scores analyzed.')}});
-$('clearBtn').addEventListener('click',()=>{$('files').value='';$('ocr').value='';$('pasteArea').textContent='Paste screenshot here…';detectedScores=[];emptyAnalysis();showScores();setStatus('Cleared. Ready for new screenshots.',0)});
+function addScores(items){
+  const seen=new Set(scores.map(s=>`${s.home}-${s.away}`));
+  items.forEach(s=>{const k=`${s.home}-${s.away}`;if(!seen.has(k)){scores.push(s);seen.add(k)}});
+  render();
+}
+async function processFiles(files){
+  if(!files||!files.length)return;
+  if(!window.Tesseract){setStatus('OCR library haijapakia. Hakikisha internet imewashwa kisha refresh.');return}
+  for(let i=0;i<files.length;i++){
+    const file=files[i]; if(!file.type.startsWith('image/'))continue;
+    setStatus(`Inasoma picha ${i+1} kati ya ${files.length}...`);
+    $('bar').style.width=`${Math.round(i/files.length*100)}%`;
+    try{
+      const result=await Tesseract.recognize(file,'eng',{logger:m=>{
+        if(m.status==='recognizing text')setStatus(`Inasoma picha ${i+1}/${files.length}: ${Math.round((m.progress||0)*100)}%`);
+      }});
+      const parsed=parseScores(result.data.text||'');
+      addScores(parsed);
+      setStatus(`${file.name}: imepata score ${parsed.length}. Jumla ya mechi: ${scores.length}.`);
+    }catch(e){setStatus('Imeshindwa kusoma picha. Jaribu screenshot iliyo wazi zaidi.')}
+  }
+  $('bar').style.width='100%';
+}
+$('files').addEventListener('change',e=>processFiles([...e.target.files]));
+$('pasteBtn').addEventListener('click',async()=>{
+  try{
+    if(!navigator.clipboard||!navigator.clipboard.read)throw new Error('paste');
+    const items=await navigator.clipboard.read();
+    let found=false;
+    for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type){const blob=await item.getType(type);await processFiles([new File([blob],'pasted-screenshot.png',{type})]);found=true;break}}
+    if(!found)setStatus('Hakuna picha kwenye clipboard. Copy screenshot kwanza.');
+  }catch(e){setStatus('Bonyeza sehemu ya ukurasa kisha tumia Paste (Ctrl+V) au upload screenshot.')}
+});
+document.addEventListener('paste',e=>{
+  const items=[...(e.clipboardData?.items||[])];
+  const imageItem=items.find(i=>i.type.startsWith('image/'));
+  if(imageItem){const f=imageItem.getAsFile();if(f)processFiles([f])}
+});
+$('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').style.borderColor='#67a9ff'});
+$('drop').addEventListener('drop',e=>{e.preventDefault();processFiles([...e.dataTransfer.files])});
+$('clearBtn').addEventListener('click',()=>{scores=[];$('files').value='';$('bar').style.width='0';setStatus('Data zote zimeondolewa.');render()});
+function signal(p){
+  if(p>=70)return ['GREEN · LOWER RISK','green'];
+  if(p>=50)return ['YELLOW · MEDIUM RISK','yellow'];
+  return ['RED · HIGH RISK','red'];
+}
+function render(){
+  $('sample').textContent=scores.length;
+  if(scores.length){
+    const totals=scores.map(s=>s.total),sum=totals.reduce((a,b)=>a+b,0),avg=sum/scores.length;
+    $('average').textContent=avg.toFixed(2);
+    $('expected').textContent=avg.toFixed(2);
+    $('range').textContent=`${Math.min(...totals)} – ${Math.max(...totals)}`;
+  }else{$('average').textContent='—';$('expected').textContent='—';$('range').textContent='—'}
+  $('matches').innerHTML=scores.length?scores.map((s,i)=>`<span class="match">${s.home} - ${s.away} <small>(${s.total} goals)</small><button class="remove" aria-label="Remove match" data-remove="${i}">×</button></span>`).join(''):'<span class="empty">Bado hakuna mechi zilizosomeka.</span>';
+  $('matches').querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{scores.splice(Number(b.dataset.remove),1);render()}));
+  if(!scores.length){$('analysis').innerHTML='<tr><td colspan="4" class="empty">Pakia screenshots ili kuanza analysis.</td></tr>';$('decision').innerHTML='<span class="pill red">NO DATA</span><h3>Subiri data</h3><div class="sub">Pakia screenshot zenye matokeo yanayosomeka ili kupata recommendation.</div>';return}
+  const rows=markets.map(m=>{
+    const count=scores.filter(s=>s.total>m).length,p=count/scores.length*100,[label,cls]=signal(p);
+    return {market:m,count,p,label,cls};
+  });
+  $('analysis').innerHTML=rows.map(r=>`<tr><td><strong>Over ${r.market.toFixed(1)}</strong></td><td>${r.count}/${scores.length}</td><td>${r.p.toFixed(1)}%</td><td><span class="signal ${r.cls}">${r.label}</span></td></tr>`).join('');
+  const best=scores.length>=5?rows.filter(r=>r.p>=70).sort((a,b)=>b.market-a.market)[0]:null;
+  if(best){
+    $('decision').innerHTML=`<span class="pill green">CONSIDER BETTING</span><h3>Over ${best.market.toFixed(1)}</h3><div>Historical probability: <b>${best.p.toFixed(1)}%</b></div><div>Expected Goals: <b>${(scores.reduce((a,s)=>a+s.total,0)/scores.length).toFixed(2)}</b></div><div>Signal: <b class="green">GREEN · LOWER RISK</b></div>`;
+  }else{
+    const reason=scores.length<5?'Mechi hazitoshi. Tunahitaji angalau mechi 5.':'Hakuna market iliyofikia 70% ya historical probability.';
+    $('decision').innerHTML=`<span class="pill red">DO NOT STAKE</span><h3>No qualifying market</h3><div>${reason}</div>`;
+  }
+}
+render();
 </script>
-</body></html>
+</body>
+</html>
