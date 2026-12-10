@@ -21,7 +21,7 @@ input[type=file]{display:none}.status{color:var(--muted);font-size:12px;margin-t
 .decision{background:var(--panel2);border-radius:10px;padding:14px}.decision h3{font-size:19px;margin:6px 0}.pill{display:inline-block;border-radius:20px;padding:4px 9px;font-size:11px;font-weight:800}.pill.green{background:#123c31}.pill.yellow{background:#463a17}.pill.red{background:#48242b}
 .note{font-size:11px;color:var(--muted);margin:12px 0 0}.empty{color:var(--muted);font-size:13px;padding:10px 0}
 .progress{height:5px;background:#263b56;border-radius:9px;overflow:hidden;margin-top:9px}.bar{height:100%;width:0;background:var(--blue);transition:width .2s}
-@media(min-width:600px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}.card{padding:18px}main{padding-top:25px}}
+@media(min-width:600px){.stats{grid-template-columns:repeat(5,minmax(0,1fr))}.card{padding:18px}main{padding-top:25px}}
 </style>
 </head>
 <body>
@@ -49,7 +49,8 @@ input[type=file]{display:none}.status{color:var(--muted);font-size:12px;margin-t
 <div class="stat"><small>Sample size</small><strong id="sample">0</strong></div>
 <div class="stat"><small>Average goals</small><strong id="average">—</strong></div>
 <div class="stat"><small>Expected goals</small><strong id="expected">—</strong></div>
-<div class="stat"><small>Minimum – Maximum</small><strong id="range">—</strong></div>
+<div class="stat"><small>Minimum goals</small><strong id="minimum">—</strong></div>
+<div class="stat"><small>Maximum goals</small><strong id="maximum">—</strong></div>
 </div>
 <p class="note">Expected Goals ni wastani wa jumla ya magoli kwenye mechi zilizosomeka. Huu ni makadirio ya kihistoria, si uhakika wa matokeo ya mechi ijayo.</p>
 </section>
@@ -139,8 +140,9 @@ function render(){
     const totals=scores.map(s=>s.total),sum=totals.reduce((a,b)=>a+b,0),avg=sum/scores.length;
     $('average').textContent=avg.toFixed(2);
     $('expected').textContent=avg.toFixed(2);
-    $('range').textContent=`${Math.min(...totals)} – ${Math.max(...totals)}`;
-  }else{$('average').textContent='—';$('expected').textContent='—';$('range').textContent='—'}
+    $('minimum').textContent=Math.min(...totals);
+    $('maximum').textContent=Math.max(...totals);
+  }else{$('average').textContent='—';$('expected').textContent='—';$('minimum').textContent='—';$('maximum').textContent='—'}
   $('matches').innerHTML=scores.length?scores.map((s,i)=>`<span class="match">${s.home} - ${s.away} <small>(${s.total} goals)</small><button class="remove" aria-label="Remove match" data-remove="${i}">×</button></span>`).join(''):'<span class="empty">Bado hakuna mechi zilizosomeka.</span>';
   $('matches').querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{scores.splice(Number(b.dataset.remove),1);render()}));
   if(!scores.length){$('analysis').innerHTML='<tr><td colspan="4" class="empty">Pakia screenshots ili kuanza analysis.</td></tr>';$('decision').innerHTML='<span class="pill red">NO DATA</span><h3>Subiri data</h3><div class="sub">Pakia screenshot zenye matokeo yanayosomeka ili kupata recommendation.</div>';return}
