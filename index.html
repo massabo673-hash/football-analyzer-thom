@@ -35,26 +35,19 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 
 <section id="scan" class="active">
 <div class="card">
-<h2>1. Screenshot scanner</h2>
-<label>Select one or more result screenshots</label><input id="images" type="file" accept="image/*" multiple>
-<div class="btnrow"><button class="btn" id="scanBtn">Read screenshots (OCR)</button><button class="btn secondary" id="clearOcr">Clear</button></div>
-<p class="small" id="ocrStatus">OCR needs an internet connection the first time it loads. Always check extracted scores before saving.</p>
-<label style="margin-top:12px">Recognized text (editable)</label><textarea id="ocrText" placeholder="OCR text will appear here..."></textarea>
-<div class="btnrow"><button class="btn secondary" id="extractBtn">Extract scorelines</button></div>
+<h2>1. Upload & Analyze Automatically</h2>
+<label>Select result screenshots</label>
+<input id="images" type="file" accept="image/*" multiple>
+<div class="btnrow"><button class="btn green" id="scanBtn">UPLOAD & ANALYZE</button><button class="btn secondary" id="clearOcr">Clear text</button></div>
+<p class="small" id="ocrStatus">Choose one or more screenshots. The analyzer will read them, extract scorelines, save detected matches and calculate all markets automatically. Internet is required for OCR.</p>
+<label style="margin-top:12px">OCR text (check if reading looks wrong)</label>
+<textarea id="ocrText" placeholder="Text read from screenshots will appear here..."></textarea>
 </div>
 <div class="card">
-<h2>2. Detected scores</h2>
-<div id="detected" class="small">No scores detected yet.</div>
-<div class="btnrow"><button class="btn green" id="saveScores">Save checked scores to analysis</button></div>
-<p class="small">Score extraction is a helper, not a guarantee. Correct any wrong score before saving.</p>
-</div>
-<div class="card">
-<h2>3. Add a score manually</h2>
-<div class="grid">
-<div><label>Home goals</label><input id="homeGoals" type="number" min="0" step="1" placeholder="e.g. 3"></div>
-<div><label>Away goals</label><input id="awayGoals" type="number" min="0" step="1" placeholder="e.g. 2"></div>
-</div>
-<div class="btnrow"><button class="btn" id="addManual">Add score</button></div>
+<h2>2. Automatically detected matches</h2>
+<div id="detected" class="small">No screenshots analyzed yet.</div>
+<p class="small">Scores are saved automatically after OCR. Please check the extracted list because OCR can misread digits or separators.</p>
+<div class="btnrow"><button class="btn secondary" id="recalculate">Recalculate from saved matches</button></div>
 </div>
 </section>
 
@@ -84,19 +77,10 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 
 <section id="history">
 <div class="card">
-<h2>Historical dataset entry</h2>
-<p class="small">Enter the figures from your notebook: actual score, O4.5 percentage, O8.5 percentage and Average (A). Percentages are entered as 0–100.</p>
-<div class="grid">
-<div><label>Home goals</label><input id="hHome" type="number" min="0" placeholder="e.g. 4"></div>
-<div><label>Away goals</label><input id="hAway" type="number" min="0" placeholder="e.g. 4"></div>
-<div><label>O4.5 (%)</label><input id="hO45" type="number" min="0" max="100" step="0.1" placeholder="e.g. 76"></div>
-<div><label>O8.5 (%)</label><input id="hO85" type="number" min="0" max="100" step="0.1" placeholder="e.g. 0"></div>
-<div><label>Average A</label><input id="hAvg" type="number" min="0" step="0.01" placeholder="e.g. 5.33"></div>
-</div>
-<div class="btnrow"><button class="btn green" id="addHistorical">Save historical row</button><button class="btn secondary" id="exportCsv">Export CSV</button></div>
-</div>
-<div class="card">
-<h2>Saved historical rows</h2><div class="tablewrap"><table><thead><tr><th>Score</th><th>Total</th><th>O4.5</th><th>O8.5</th><th>A</th><th></th></tr></thead><tbody id="historicalRows"><tr><td colspan="6" class="small">No historical rows yet.</td></tr></tbody></table></div>
+<h2>Saved screenshot matches</h2>
+<p class="small">Matches detected from screenshots are saved automatically and used in Analysis. Repeated scorelines are retained because they may represent different matches.</p>
+<div class="btnrow"><button class="btn secondary" id="exportCsv">Export matches CSV</button></div>
+<div class="tablewrap"><table><thead><tr><th>#</th><th>Home</th><th>Away</th><th>Total</th><th></th></tr></thead><tbody id="historicalRows"><tr><td colspan="5" class="small">No matches saved yet.</td></tr></tbody></table></div>
 </div>
 </section>
 
@@ -142,39 +126,49 @@ function render(){
  $('over45').textContent=pct(totals.filter(x=>x>=5).length,totals.length);
  const thresholds=[4.5,5.5,6.5,7.5,8.5,9.5,10.5];
  $('markets').innerHTML=totals.length?thresholds.map(t=>{let n=totals.filter(x=>x>t).length;let rate=n/totals.length*100;let signal=totals.length>=30&&rate>=70?'DATA SIGNAL':'NO STAKE';let cls=signal==='DATA SIGNAL'?'good':'warn';return `<div class="market"><div style="flex:1"><b>Over ${t}</b><div class="small">${n} of ${totals.length} matches • ${signal==='DATA SIGNAL'?'Sample and rate meet the screening rule':'Does not meet screening rule'}</div><div class="progress"><span style="width:${rate}%"></span></div></div><div style="text-align:right"><b>${pct(n,totals.length)}</b><div class="small ${cls}">${signal}</div></div></div>`}).join(''):'<p class="small">Add scores in Scanner to calculate market frequencies.</p>';
- $('historicalRows').innerHTML=state.historical.length?state.historical.map((r,i)=>`<tr><td>${r.home}-${r.away}</td><td>${r.home+r.away}</td><td>${r.o45}%</td><td>${r.o85}%</td><td>${r.avg}</td><td><button class="btn red" style="padding:6px 8px" onclick="deleteHistorical(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="6" class="small">No historical rows yet.</td></tr>';
+ $('historicalRows').innerHTML=state.scores.length?state.scores.map((r,i)=>`<tr><td>${i+1}</td><td>${r.home}</td><td>${r.away}</td><td>${Number(r.home)+Number(r.away)}</td><td><button class="btn red" style="padding:6px 8px" onclick="deleteScore(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="5" class="small">No matches saved yet.</td></tr>';
  const grouped={};state.predictions.forEach(p=>{grouped[p.market]??={n:0,hit:0};grouped[p.market].n++;if(p.hit)grouped[p.market].hit++});
  $('accuracySummary').innerHTML=Object.keys(grouped).length?Object.entries(grouped).map(([m,v])=>`<div class="market"><b>${m}</b><b>${pct(v.hit,v.n)} <span class="small">(${v.hit}/${v.n})</span></b></div>`).join(''):'No predictions recorded.';
  $('predictionRows').innerHTML=state.predictions.length?state.predictions.map((p,i)=>`<tr><td>${p.market}</td><td>${p.prob}%</td><td>${p.home}-${p.away}</td><td class="${p.hit?'good':'bad'}">${p.hit?'HIT':'MISS'}</td><td><button class="btn red" style="padding:6px 8px" onclick="deletePrediction(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="5" class="small">No records yet.</td></tr>';
 }
 function addScore(home,away){if(!Number.isInteger(home)||!Number.isInteger(away)||home<0||away<0)return alert('Enter valid whole-number scores.');state.scores.push({home,away});persist()}
-function extractScores(){
- const txt=$('ocrText').value;const regex=/(?<!\d)(\d{1,2})\s*[-:–]\s*(\d{1,2})(?!\d)/g;let m,arr=[];
- while((m=regex.exec(txt))!==null){let h=+m[1],a=+m[2];if(h<=20&&a<=20)arr.push({home:h,away:a})}
- const unique=arr;
- $('detected').innerHTML=unique.length?unique.map((s,i)=>`<label style="display:inline-flex;align-items:center;gap:5px;margin:5px 8px 5px 0;color:var(--text)"><input type="checkbox" class="detcheck" data-i="${i}" checked style="width:auto">${s.home}-${s.away}</label>`).join(''):'No scorelines found. Add scores manually or correct OCR text.';
- window.detectedScores=unique;
+function extractScores(text){
+ const regex=/(?<!\d)(\d{1,2})\s*[-:–—]\s*(\d{1,2})(?!\d)/g;let m,arr=[];
+ while((m=regex.exec(text))!==null){let h=+m[1],a=+m[2];if(h<=20&&a<=20)arr.push({home:h,away:a})}
+ return arr;
 }
-document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));document.querySelectorAll('section').forEach(x=>x.classList.toggle('active',x.id===b.dataset.tab))}));
-$('extractBtn').onclick=extractScores;
-$('clearOcr').onclick=()=>{$('ocrText').value='';$('detected').textContent='No scores detected yet.';window.detectedScores=[]};
+function showDetected(arr){
+ $('detected').innerHTML=arr.length?arr.map((s,i)=>`<span class="scorechip">${i+1}. ${s.home}-${s.away}</span>`).join(''):'No recognizable scorelines found. Try a clearer screenshot.';
+}
+$('clearOcr').onclick=()=>{$('ocrText').value='';$('detected').textContent='No screenshots analyzed yet.'};
+$('recalculate').onclick=()=>{render();$('ocrStatus').textContent='Analysis recalculated from '+state.scores.length+' saved matches.'};
 $('scanBtn').onclick=async()=>{
- const files=[...$('images').files];if(!files.length)return alert('Choose screenshot images first.');
- if(!window.Tesseract)return alert('OCR library did not load. Check internet connection and try again.');
- $('ocrStatus').textContent='Reading screenshots...';
- try{let all='';for(let i=0;i<files.length;i++){ $('ocrStatus').textContent=`Reading image ${i+1}/${files.length}...`;let result=await Tesseract.recognize(files[i],'eng');all+=result.data.text+'\\n';}
- $('ocrText').value=all;$('ocrStatus').textContent='OCR finished. Check the text, then extract scorelines.';extractScores();
- }catch(e){$('ocrStatus').textContent='OCR failed. Try a clearer image or enter scores manually.'}
+ const files=[...$('images').files];
+ if(!files.length){$('ocrStatus').textContent='Please choose at least one screenshot first.';return}
+ if(!window.Tesseract){$('ocrStatus').textContent='OCR library did not load. Check internet connection and refresh.';return}
+ $('scanBtn').disabled=true;$('ocrStatus').textContent='Starting OCR...';
+ try{
+  let allText='',newScores=[];
+  for(let i=0;i<files.length;i++){
+   $('ocrStatus').textContent=`Reading screenshot ${i+1} of ${files.length}...`;
+   const result=await Tesseract.recognize(files[i],'eng');
+   allText+=`\n--- Screenshot ${i+1} ---\n`+result.data.text;
+   newScores.push(...extractScores(result.data.text));
+  }
+  $('ocrText').value=allText;
+  showDetected(newScores);
+  if(!newScores.length){
+   $('ocrStatus').textContent='OCR completed, but no scorelines were recognized. Check the OCR text; this screenshot may need clearer cropping.';
+  }else{
+   state.scores.push(...newScores);
+   persist();
+   $('ocrStatus').textContent=`Done: ${newScores.length} scorelines saved automatically from ${files.length} screenshot(s). Analysis and percentages have been recalculated.`;
+   document.querySelector('[data-tab="analysis"]').click();
+  }
+ }catch(e){$('ocrStatus').textContent='OCR failed. Check internet and try a clearer screenshot.'}
+ finally{$('scanBtn').disabled=false}
 };
-$('saveScores').onclick=()=>{let checks=[...document.querySelectorAll('.detcheck:checked')];if(!checks.length)return alert('Select detected scores first.');checks.forEach(c=>{let s=window.detectedScores[+c.dataset.i];state.scores.push(s)});persist();alert('Selected scores saved to analysis.')};
-$('addManual').onclick=()=>{let h=+$('homeGoals').value,a=+$('awayGoals').value;if($('homeGoals').value===''||$('awayGoals').value==='')return alert('Enter both scores.');addScore(h,a);$('homeGoals').value='';$('awayGoals').value=''};
-$('addHistorical').onclick=()=>{
- let ids=['hHome','hAway','hO45','hO85','hAvg'];if(ids.some(id=>$(id).value===''))return alert('Fill all five fields.');
- let [home,away,o45,o85,avg]=ids.map(id=>Number($(id).value));
- if(![home,away].every(Number.isInteger)||home<0||away<0||o45<0||o45>100||o85<0||o85>100||avg<0)return alert('Check the values entered.');
- state.historical.push({home,away,o45,o85,avg});ids.forEach(id=>$(id).value='');persist();
-};
-window.deleteHistorical=i=>{state.historical.splice(i,1);persist()};
+window.deleteScore=i=>{state.scores.splice(i,1);persist()};
 $('savePrediction').onclick=()=>{
  let market=$('predMarket').value,prob=Number($('predProb').value),h=Number($('predHome').value),a=Number($('predAway').value);
  if($('predProb').value===''||$('predHome').value===''||$('predAway').value===''||prob<0||prob>100||!Number.isInteger(h)||!Number.isInteger(a)||h<0||a<0)return alert('Enter valid probability and final score.');
@@ -182,7 +176,7 @@ $('savePrediction').onclick=()=>{
  ['predProb','predHome','predAway'].forEach(id=>$(id).value='');
 };
 window.deletePrediction=i=>{state.predictions.splice(i,1);persist()};
-$('exportCsv').onclick=()=>{let rows=[['home','away','total','o45_percent','o85_percent','average'],...state.historical.map(r=>[r.home,r.away,r.home+r.away,r.o45,r.o85,r.avg])];download('historical_data.csv',rows.map(r=>r.join(',')).join('\\n'))};
+$('exportCsv').onclick=()=>{let rows=[['home','away','total'],...state.scores.map(r=>[r.home,r.away,Number(r.home)+Number(r.away)])];download('football_matches.csv',rows.map(r=>r.join(',')).join('\\n'))};
 $('backup').onclick=()=>download('football_analyzer_backup.json',JSON.stringify(state,null,2));
 $('reset').onclick=()=>{if(confirm('Delete all scores, historical data and predictions from this device?')){state={scores:[],historical:[],predictions:[]};persist()}};
 function download(name,content){let a=document.createElement('a'),url=URL.createObjectURL(new Blob([content],{type:'text/plain'}));a.href=url;a.download=name;a.click();URL.revokeObjectURL(url)}
