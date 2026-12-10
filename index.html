@@ -74,63 +74,148 @@ input[type=file]{display:none}.status{color:var(--muted);font-size:12px;margin-t
 <script>
 const $=id=>document.getElementById(id);
 let scores=[];
+let busy=false;
 const markets=[4.5,5.5,6.5,7.5,8.5,9.5,10.5];
 function setStatus(s){$('status').textContent=s}
+
+/*
+ * OCR FIX:
+ * A result card is grouped by its date, rather than assuming the team names
+ * and score must be returned on one OCR line. This handles wrapped OCR lines.
+ */
+function normalizeDate(s){
+  const p=s.split(/[./-]/).map(Number);
+  if(p.length!==3)return s;
+  return `${String(p[0]).padStart(2,'0')}.${String(p[1]).padStart(2,'0')}.${p[2]}`;
+}
+function cleanWords(s){
+  return String(s||'').replace(/[^A-Za-z0-9.'’&()\/-]+/g,' ')
+    .replace(/\s+/g,' ').trim();
+}
 function parseScores(text){
-  const found=[];
-  // Read one result per OCR line. Ignore analyzer/UI text, odds, dates and summary figures.
-  const blocked=/\b(goals?|expected|average|minimum|maximum|sample|market|over|under|probability|historical|risk|signal|matches?|detected|analysis|stake|green|yellow|red|consider|betting|total|scoreline)\b/i;
-  const lines=String(text||'').replace(/\r/g,'\n').split('\n');
-  for(const rawLine of lines){
-    const line=rawLine.trim();
-    if(!line || blocked.test(line)) continue;
-    // Require team/name text on BOTH sides of the score so isolated numbers
-    // from dates, odds, statistics or the analyzer itself are not treated as matches.
-    const re=/([A-Za-z][A-Za-z0-9.'’&()\-/ ]{1,45}?)\s+(\d{1,2})\s*[-:–—]\s*(\d{1,2})\s+([A-Za-z][A-Za-z0-9.'’&()\-/ ]{1,45})/g;
-    let m;
-    while((m=re.exec(line))!==null){
-      const a=Number(m[2]),b=Number(m[3]);
-      // Reject implausible OCR captures; keep totals high enough for the markets.
-      if(a<=12 && b<=12){
-        const item={home:a,away:b,total:a+b};
-        if(!found.some(x=>x.home===a&&x.away===b)) found.push(item);
+  const source=String(text||'').replace(/\r/g,'\n');
+  const dateRe=/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g;
+  const dates=[...source.matchAll(dateRe)];
+  const results=[];
+
+  // Date anchors split the OCR text into individual match-card sections.
+  if(dates.length){
+    let start=0;
+    for(const d of dates){
+      const end=d.index+d[0].length;
+      const block=source.slice(start,end);
+      const date=normalizeDate(d[0]);
+      start=end;
+
+      // Remove date/time before looking for score pairs (e.g. 14:00 is not a score).
+      const body=block.replace(d[0],' ').replace(/\b\d{1,2}:\d{2}\b/g,' ');
+      const scoreRe=/(\d{1,2})\s*[:\-–—]\s*(\d{1,2})/g;
+      let m;
+      while((m=scoreRe.exec(body))!==null){
+        const home=Number(m[1]),away=Number(m[2]);
+        if(home>12||away>12)continue;
+
+        const left=body.slice(0,m.index);
+        const right=body.slice(m.index+m[0].length);
+        // Team text must exist on both sides; this rejects UI numbers and odds.
+        if(!/[A-Za-z]{2}/.test(left)||!/[A-Za-z]{2}/.test(right))continue;
+
+        const homeName=cleanWords(left).split(' ').slice(-5).join(' ');
+        const awayName=cleanWords(right).split(' ').slice(0,5).join(' ');
+        if(!homeName||!awayName)continue;
+
+        results.push({home,away,total:home+away,date,homeName,awayName});
+        break; // One result per dated match card.
       }
     }
+    return uniqueMatches(results);
   }
-  return found;
+
+  // Fallback for screenshots where OCR cannot recognize dates.
+  // Still requires team-name text around a score; never reads isolated numbers.
+  const flat=source.replace(/\b\d{1,2}:\d{2}\b/g,' ').replace(/\s+/g,' ');
+  const re=/([A-Za-z][A-Za-z0-9.'’&()\/-]*(?:\s+[A-Za-z][A-Za-z0-9.'’&()\/-]*){0,5})\s+(\d{1,2})\s*[:\-–—]\s*(\d{1,2})\s+([A-Za-z][A-Za-z0-9.'’&()\/-]*(?:\s+[A-Za-z][A-Za-z0-9.'’&()\/-]*){0,5})/g;
+  let m;
+  while((m=re.exec(flat))!==null){
+    const home=Number(m[2]),away=Number(m[3]);
+    if(home<=12&&away<=12)results.push({home,away,total:home+away,date:'',homeName:cleanWords(m[1]),awayName:cleanWords(m[4])});
+  }
+  return uniqueMatches(results);
+}
+function uniqueMatches(items){
+  const out=[],seen=new Set();
+  for(const s of items){
+    const teams=`${(s.homeName||'').toLowerCase()}|${(s.awayName||'').toLowerCase()}`;
+    // Date + teams + score distinguishes separate matches with identical scores.
+    const key=s.date?`${s.date}|${teams}|${s.home}-${s.away}`:`${teams}|${s.home}-${s.away}`;
+    if(!seen.has(key)){seen.add(key);out.push(s)}
+  }
+  return out;
+}
+function matchKey(s){
+  const teams=`${(s.homeName||'').toLowerCase()}|${(s.awayName||'').toLowerCase()}`;
+  return s.date?`${s.date}|${teams}|${s.home}-${s.away}`:`${teams}|${s.home}-${s.away}`;
 }
 function addScores(items){
-  const seen=new Set(scores.map(s=>`${s.home}-${s.away}`));
-  items.forEach(s=>{const k=`${s.home}-${s.away}`;if(!seen.has(k)){scores.push(s);seen.add(k)}});
+  const seen=new Set(scores.map(matchKey));
+  items.forEach(s=>{const k=matchKey(s);if(!seen.has(k)){scores.push(s);seen.add(k)}});
   render();
 }
-async function processFiles(files){
-  if(!files||!files.length)return;
-  if(!window.Tesseract){setStatus('OCR library haijapakia. Hakikisha internet imewashwa kisha refresh.');return}
-  for(let i=0;i<files.length;i++){
-    const file=files[i]; if(!file.type.startsWith('image/'))continue;
-    setStatus(`Inasoma picha ${i+1} kati ya ${files.length}...`);
-    $('bar').style.width=`${Math.round(i/files.length*100)}%`;
-    try{
-      const result=await Tesseract.recognize(file,'eng',{logger:m=>{
-        if(m.status==='recognizing text')setStatus(`Inasoma picha ${i+1}/${files.length}: ${Math.round((m.progress||0)*100)}%`);
-      }});
-      const parsed=parseScores(result.data.text||'');
-      addScores(parsed);
-      setStatus(parsed.length?`${file.name}: imepata matokeo ${parsed.length} yenye majina ya timu. Jumla ya mechi: ${scores.length}.`:`${file.name}: hakuna score iliyothibitishwa. Hakikisha majina ya timu na score vinaonekana kwenye mstari mmoja.`);
-    }catch(e){setStatus('Imeshindwa kusoma picha. Jaribu screenshot iliyo wazi zaidi.')}
+async function processFiles(fileList){
+  const files=[...fileList||[]].filter(f=>f.type&&f.type.startsWith('image/'));
+  if(!files.length)return;
+  if(busy){setStatus('Subiri picha inayosomwa imalize kwanza.');return}
+  if(!window.Tesseract){setStatus('OCR library haijapakia. Washa internet kisha refresh.');return}
+  busy=true;
+  $('files').disabled=true;
+  try{
+    for(let i=0;i<files.length;i++){
+      const file=files[i];
+      setStatus(`Inasoma picha ${i+1} kati ya ${files.length}...`);
+      $('bar').style.width=`${Math.round(i/files.length*100)}%`;
+      try{
+        const result=await Tesseract.recognize(file,'eng',{
+          logger:m=>{
+            if(m.status==='recognizing text'){
+              setStatus(`Inasoma picha ${i+1}/${files.length}: ${Math.round((m.progress||0)*100)}%`);
+            }
+          }
+        });
+        const parsed=parseScores(result.data.text||'');
+        const before=scores.length;
+        addScores(parsed);
+        const added=scores.length-before;
+        setStatus(`${file.name}: OCR imepata ${parsed.length} score; mpya ${added}. Jumla ya mechi za kipekee: ${scores.length}.`);
+        if(!parsed.length){
+          setStatus(`${file.name}: haijapata score iliyothibitishwa. Jaribu screenshot iliyo wazi zaidi.`);
+        }
+      }catch(err){
+        console.error(err);
+        setStatus(`${file.name}: imeshindwa kusomwa. Jaribu tena.`);
+      }
+    }
+  }finally{
+    busy=false;
+    $('files').disabled=false;
+    $('bar').style.width='100%';
   }
-  $('bar').style.width='100%';
 }
-$('files').addEventListener('change',e=>processFiles([...e.target.files]));
+$('files').addEventListener('change',e=>processFiles(e.target.files));
 $('pasteBtn').addEventListener('click',async()=>{
   try{
     if(!navigator.clipboard||!navigator.clipboard.read)throw new Error('paste');
     const items=await navigator.clipboard.read();
     let found=false;
-    for(const item of items){const type=item.types.find(t=>t.startsWith('image/'));if(type){const blob=await item.getType(type);await processFiles([new File([blob],'pasted-screenshot.png',{type})]);found=true;break}}
+    for(const item of items){
+      const type=item.types.find(t=>t.startsWith('image/'));
+      if(type){
+        const blob=await item.getType(type);
+        await processFiles([new File([blob],'pasted-screenshot.png',{type})]);
+        found=true;break;
+      }
+    }
     if(!found)setStatus('Hakuna picha kwenye clipboard. Copy screenshot kwanza.');
-  }catch(e){setStatus('Bonyeza sehemu ya ukurasa kisha tumia Paste (Ctrl+V) au upload screenshot.')}
+  }catch(e){setStatus('Tumia Paste baada ya kubonyeza sehemu ya ukurasa, au upload screenshot.')}
 });
 document.addEventListener('paste',e=>{
   const items=[...(e.clipboardData?.items||[])];
@@ -138,8 +223,11 @@ document.addEventListener('paste',e=>{
   if(imageItem){const f=imageItem.getAsFile();if(f)processFiles([f])}
 });
 $('drop').addEventListener('dragover',e=>{e.preventDefault();$('drop').style.borderColor='#67a9ff'});
-$('drop').addEventListener('drop',e=>{e.preventDefault();processFiles([...e.dataTransfer.files])});
-$('clearBtn').addEventListener('click',()=>{scores=[];$('files').value='';$('bar').style.width='0';setStatus('Data zote zimeondolewa.');render()});
+$('drop').addEventListener('drop',e=>{e.preventDefault();processFiles(e.dataTransfer.files)});
+$('clearBtn').addEventListener('click',()=>{
+  scores=[];$('files').value='';$('bar').style.width='0';
+  setStatus('Data zote zimeondolewa.');render();
+});
 function signal(p){
   if(p>=70)return ['GREEN · LOWER RISK','green'];
   if(p>=50)return ['YELLOW · MEDIUM RISK','yellow'];
@@ -152,10 +240,22 @@ function render(){
     $('average').textContent=avg.toFixed(2);
     $('expected').textContent=avg.toFixed(2);
     $('range').textContent=`${Math.min(...totals)} – ${Math.max(...totals)}`;
-  }else{$('average').textContent='—';$('expected').textContent='—';$('range').textContent='—'}
-  $('matches').innerHTML=scores.length?scores.map((s,i)=>`<span class="match">${s.home} - ${s.away} <small>(${s.total} goals)</small><button class="remove" aria-label="Remove match" data-remove="${i}">×</button></span>`).join(''):'<span class="empty">Bado hakuna mechi zilizosomeka.</span>';
-  $('matches').querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{scores.splice(Number(b.dataset.remove),1);render()}));
-  if(!scores.length){$('analysis').innerHTML='<tr><td colspan="4" class="empty">Pakia screenshots ili kuanza analysis.</td></tr>';$('decision').innerHTML='<span class="pill red">NO DATA</span><h3>Subiri data</h3><div class="sub">Pakia screenshot zenye matokeo yanayosomeka ili kupata recommendation.</div>';return}
+  }else{
+    $('average').textContent='—';$('expected').textContent='—';$('range').textContent='—';
+  }
+  $('matches').innerHTML=scores.length?scores.map((s,i)=>{
+    const teams=(s.homeName&&s.awayName)?`<small>${escapeHTML(s.homeName)} v ${escapeHTML(s.awayName)}</small>`:'';
+    const date=s.date?`<small>${escapeHTML(s.date)}</small>`:'';
+    return `<span class="match"><b>${s.home} - ${s.away}</b> <small>(${s.total})</small>${date}${teams}<button class="remove" aria-label="Remove match" data-remove="${i}">×</button></span>`;
+  }).join(''):'<span class="empty">Bado hakuna mechi zilizosomeka.</span>';
+  $('matches').querySelectorAll('[data-remove]').forEach(b=>b.addEventListener('click',()=>{
+    scores.splice(Number(b.dataset.remove),1);render();
+  }));
+  if(!scores.length){
+    $('analysis').innerHTML='<tr><td colspan="4" class="empty">Pakia screenshots ili kuanza analysis.</td></tr>';
+    $('decision').innerHTML='<span class="pill red">NO DATA</span><h3>Subiri data</h3><div class="sub">Pakia screenshot zenye matokeo yanayosomeka ili kupata recommendation.</div>';
+    return;
+  }
   const rows=markets.map(m=>{
     const count=scores.filter(s=>s.total>m).length,p=count/scores.length*100,[label,cls]=signal(p);
     return {market:m,count,p,label,cls};
@@ -168,6 +268,9 @@ function render(){
     const reason=scores.length<5?'Mechi hazitoshi. Tunahitaji angalau mechi 5.':'Hakuna market iliyofikia 70% ya historical probability.';
     $('decision').innerHTML=`<span class="pill red">DO NOT STAKE</span><h3>No qualifying market</h3><div>${reason}</div>`;
   }
+}
+function escapeHTML(s){
+  return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 }
 render();
 </script>
