@@ -60,15 +60,21 @@ table{width:100%;border-collapse:collapse;font-size:13px}th,td{text-align:left;p
 
 <section id="analysis">
 <div class="card">
-<h2>Over analysis (starts at Over 4.5)</h2>
+<h2>Automatic match statistics & Over analysis (starts at Over 4.5)</h2>
+<p class="small">Minimum and maximum total goals, plus the lowest and highest home/away team scores, update automatically from every saved match. Repeated scorelines are counted as separate matches.</p>
 <div class="stats">
 <div class="stat"><span class="small">Matches in sample</span><b id="sampleN">0</b></div>
 <div class="stat"><span class="small">Average actual goals</span><b id="meanGoals">—</b></div>
-<div class="stat"><span class="small">Highest total</span><b id="maxGoals">—</b></div>
+<div class="stat"><span class="small">Minimum match goals</span><b id="minGoals">—</b></div>
+<div class="stat"><span class="small">Maximum match goals</span><b id="maxGoals">—</b></div>
+<div class="stat"><span class="small">Lowest home score</span><b id="minHome">—</b></div>
+<div class="stat"><span class="small">Highest home score</span><b id="maxHome">—</b></div>
+<div class="stat"><span class="small">Lowest away score</span><b id="minAway">—</b></div>
+<div class="stat"><span class="small">Highest away score</span><b id="maxAway">—</b></div>
 <div class="stat"><span class="small">Over 4.5 hit rate</span><b id="over45">—</b></div>
 </div>
 <div id="markets" style="margin-top:12px"><p class="small">Add scores in Scanner to calculate market frequencies.</p></div>
-<div class="notice" style="margin-top:12px">These percentages are historical frequencies from the scores entered. They are not guaranteed future probabilities and do not automatically mean a bet should be placed.</div>
+<div class="notice" style="margin-top:12px">Percentages are historical frequencies from entered scores, not guaranteed future probabilities. The screening label is only a simple rule: at least 30 matches and at least 70% historical frequency. It is not a guarantee or a recommendation to bet.</div>
 </div>
 <div class="card">
 <h2>Green / Red signal note</h2>
@@ -127,10 +133,15 @@ function render(){
  $('sampleN').textContent=state.scores.length;
  const totals=state.scores.map(total);
  $('meanGoals').textContent=totals.length?(totals.reduce((a,b)=>a+b,0)/totals.length).toFixed(2):'—';
+ $('minGoals').textContent=totals.length?Math.min(...totals):'—';
  $('maxGoals').textContent=totals.length?Math.max(...totals):'—';
+ $('minHome').textContent=state.scores.length?Math.min(...state.scores.map(s=>Number(s.home))):'—';
+ $('maxHome').textContent=state.scores.length?Math.max(...state.scores.map(s=>Number(s.home))):'—';
+ $('minAway').textContent=state.scores.length?Math.min(...state.scores.map(s=>Number(s.away))):'—';
+ $('maxAway').textContent=state.scores.length?Math.max(...state.scores.map(s=>Number(s.away))):'—';
  $('over45').textContent=pct(totals.filter(x=>x>=5).length,totals.length);
  const thresholds=[4.5,5.5,6.5,7.5,8.5,9.5,10.5];
- $('markets').innerHTML=totals.length?thresholds.map(t=>{let n=totals.filter(x=>x>t).length;return `<div class="market"><div><b>Over ${t}</b><div class="small">${n} of ${totals.length} matches</div><div class="progress"><span style="width:${n/totals.length*100}%"></span></div></div><b>${pct(n,totals.length)}</b></div>`}).join(''):'<p class="small">Add scores in Scanner to calculate market frequencies.</p>';
+ $('markets').innerHTML=totals.length?thresholds.map(t=>{let n=totals.filter(x=>x>t).length;let rate=n/totals.length*100;let signal=totals.length>=30&&rate>=70?'DATA SIGNAL':'NO STAKE';let cls=signal==='DATA SIGNAL'?'good':'warn';return `<div class="market"><div style="flex:1"><b>Over ${t}</b><div class="small">${n} of ${totals.length} matches • ${signal==='DATA SIGNAL'?'Sample and rate meet the screening rule':'Does not meet screening rule'}</div><div class="progress"><span style="width:${rate}%"></span></div></div><div style="text-align:right"><b>${pct(n,totals.length)}</b><div class="small ${cls}">${signal}</div></div></div>`}).join(''):'<p class="small">Add scores in Scanner to calculate market frequencies.</p>';
  $('historicalRows').innerHTML=state.historical.length?state.historical.map((r,i)=>`<tr><td>${r.home}-${r.away}</td><td>${r.home+r.away}</td><td>${r.o45}%</td><td>${r.o85}%</td><td>${r.avg}</td><td><button class="btn red" style="padding:6px 8px" onclick="deleteHistorical(${i})">Delete</button></td></tr>`).join(''):'<tr><td colspan="6" class="small">No historical rows yet.</td></tr>';
  const grouped={};state.predictions.forEach(p=>{grouped[p.market]??={n:0,hit:0};grouped[p.market].n++;if(p.hit)grouped[p.market].hit++});
  $('accuracySummary').innerHTML=Object.keys(grouped).length?Object.entries(grouped).map(([m,v])=>`<div class="market"><b>${m}</b><b>${pct(v.hit,v.n)} <span class="small">(${v.hit}/${v.n})</span></b></div>`).join(''):'No predictions recorded.';
@@ -140,7 +151,7 @@ function addScore(home,away){if(!Number.isInteger(home)||!Number.isInteger(away)
 function extractScores(){
  const txt=$('ocrText').value;const regex=/(?<!\d)(\d{1,2})\s*[-:–]\s*(\d{1,2})(?!\d)/g;let m,arr=[];
  while((m=regex.exec(txt))!==null){let h=+m[1],a=+m[2];if(h<=20&&a<=20)arr.push({home:h,away:a})}
- const unique=[];arr.forEach(s=>{if(!unique.some(x=>x.home===s.home&&x.away===s.away))unique.push(s)});
+ const unique=arr;
  $('detected').innerHTML=unique.length?unique.map((s,i)=>`<label style="display:inline-flex;align-items:center;gap:5px;margin:5px 8px 5px 0;color:var(--text)"><input type="checkbox" class="detcheck" data-i="${i}" checked style="width:auto">${s.home}-${s.away}</label>`).join(''):'No scorelines found. Add scores manually or correct OCR text.';
  window.detectedScores=unique;
 }
