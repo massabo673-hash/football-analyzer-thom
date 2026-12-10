@@ -78,98 +78,114 @@ let busy=false;
 const markets=[4.5,5.5,6.5,7.5,8.5,9.5,10.5];
 function setStatus(s){$('status').textContent=s}
 
-/*
- * OCR FIX:
- * A result card is grouped by its date, rather than assuming the team names
- * and score must be returned on one OCR line. This handles wrapped OCR lines.
- */
-
+/* OCR: read score rows even when team names/date are on separate lines. */
 function normalizeDate(s){
   const p=s.split(/[./-]/).map(Number);
-  return p.length===3?`${String(p[0]).padStart(2,'0')}.${String(p[1]).padStart(2,'0')}.${p[2]}`:s;
+  if(p.length!==3)return s;
+  return `${String(p[0]).padStart(2,'0')}.${String(p[1]).padStart(2,'0')}.${p[2]}`;
 }
 function cleanWords(s){
   return String(s||'').replace(/[^A-Za-z0-9.'’&()\/-]+/g,' ').replace(/\s+/g,' ').trim();
 }
+function parseScores(text){
+  const lines=String(text||'').replace(/\r/g,'\n').split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  const dates=[];
+  lines.forEach((line,i)=>{
+    const m=line.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
+    if(m)dates.push({i,date:normalizeDate(m[0])});
+  });
+  const found=[];
+  lines.forEach((line,i)=>{
+    // A score must be on its own OCR row; dates, kick-off times and counters are excluded.
+    if(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/.test(line)||/\b\d{1,2}:\d{2}\b/.test(line))return;
+    const re=/(?<!\d)(\d{1,2})\s*[:\-–—]\s*(\d{1,2})(?!\d)/g;
+    let m;
+    while((m=re.exec(line))!==null){
+      const home=Number(m[1]),away=Number(m[2]);
+      if(home>12||away>12)continue;
+      // Ignore isolated interface counters; keep rows that have team text or nearby card text.
+      const left=cleanWords(line.slice(0,m.index));
+      const right=cleanWords(line.slice(m.index+m[0].length));
+      const context=[lines[i-1]||'',lines[i+1]||''].join(' ');
+      const hasContext=/[A-Za-z]{3}/.test(left+' '+right+' '+context);
+      if(!hasContext)continue;
+      let date='';
+      if(dates.length){
+        const nearby=dates.filter(d=>Math.abs(d.i-i)<=3);
+        // When equally close, prefer the date immediately after the score row.
+        nearby.sort((a,b)=>Math.abs(a.i-i)-Math.abs(b.i-i) || (a.i>=i?-1:1));
+        if(nearby.length)date=nearby[0].date;
+      }
+      const prev=cleanWords(lines[i-1]||'');
+      const next=cleanWords(lines[i+1]||'');
+      let homeName=left || prev;
+      let awayName=right || next;
+      // OCR sometimes places the entire team names on adjacent rows.
+      if(!homeName)homeName=prev;
+      if(!awayName)awayName=next;
+      found.push({home,away,total:home+away,date,homeName:homeName.slice(-70),awayName:awayName.slice(0,70)});
+    }
+  });
+  return uniqueMatches(found);
+}
 function uniqueMatches(items){
-  const out=[],seen=new Set();
+  const out=[];
   for(const s of items){
-    const key=matchKey(s);
-    if(!seen.has(key)){seen.add(key);out.push(s);}
+    const norm=v=>String(v||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim();
+    const home=norm(s.homeName),away=norm(s.awayName);
+    const same=out.some(x=>{
+      if(x.home!==s.home||x.away!==s.away)return false;
+      if(x.date&&s.date&&x.date!==s.date)return false;
+      if(!x.date&&!s.date)return false;
+      // Treat OCR variants of the same dated fixture as duplicates when a team name overlaps.
+      const a=norm(x.homeName),b=norm(x.awayName);
+      const tokens=v=>v.split(/\s+/).filter(t=>t.length>=4);
+      const overlap=(u,v)=>tokens(u).some(t=>tokens(v).includes(t));
+      return (overlap(a,home)||overlap(a,away)||overlap(b,home)||overlap(b,away));
+    });
+    if(!same)out.push(s);
   }
   return out;
 }
-function parseCardText(text){
-  const t=String(text||'').replace(/\r/g,'\n');
-  const dateMatch=t.match(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/);
-  const date=dateMatch?normalizeDate(dateMatch[0]):'';
-  const body=t.replace(/\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b/g,' ')
-              .replace(/\b\d{1,2}:\d{2}\b/g,' ');
-  // Card crop contains one match; accept its central score even if OCR wraps team names.
-  const pairs=[...body.matchAll(/\b(\d{1,2})\s*[:\-–—]\s*(\d{1,2})\b/g)]
-    .map(m=>({home:Number(m[1]),away:Number(m[2]),index:m.index,length:m[0].length}))
-    .filter(x=>x.home<=12&&x.away<=12);
-  if(!pairs.length)return null;
-  // Prefer a score whose OCR line is near the middle of the card, not date/time or UI text.
-  const pair=pairs.sort((a,b)=>Math.abs(a.index-body.length/2)-Math.abs(b.index-body.length/2))[0];
-  const left=cleanWords(body.slice(0,pair.index)).split(' ').slice(-5).join(' ');
-  const right=cleanWords(body.slice(pair.index+pair.length)).split(' ').slice(0,5).join(' ');
-  return {home:pair.home,away:pair.away,total:pair.home+pair.away,date,homeName:left,awayName:right};
-}
-function getCardBands(file){
-  return new Promise((resolve,reject)=>{
-    const img=new Image(),url=URL.createObjectURL(file);
-    img.onload=()=>{
-      try{
-        const c=document.createElement('canvas'),ctx=c.getContext('2d',{willReadFrequently:true});
-        c.width=img.naturalWidth;c.height=img.naturalHeight;ctx.drawImage(img,0,0);
-        const x=Math.min(Math.floor(c.width*.10),Math.max(0,c.width-1));
-        const bands=[];let begin=-1,white=0;
-        for(let y=0;y<c.height;y+=2){
-          const d=ctx.getImageData(x,y,1,1).data;
-          const isWhite=d[0]>218&&d[1]>218&&d[2]>218;
-          if(isWhite){if(begin<0)begin=y;white++;}
-          else if(begin>=0){
-            if(y-begin>Math.max(65,c.height*.045))bands.push({top:Math.max(0,begin-5),bottom:Math.min(c.height,y+5)});
-            begin=-1;white=0;
-          }
-        }
-        if(begin>=0&&c.height-begin>Math.max(65,c.height*.045))bands.push({top:Math.max(0,begin-5),bottom:c.height});
-        URL.revokeObjectURL(url);
-        resolve(bands.length>=2?bands:[]);
-      }catch(e){URL.revokeObjectURL(url);reject(e);}
-    };
-    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('image'))};
-    img.src=url;
-  });
-}
-async function ocrCard(file,band){
-  const img=new Image(),url=URL.createObjectURL(file);
-  try{
-    await new Promise((res,rej)=>{img.onload=res;img.onerror=rej;img.src=url;});
-    const c=document.createElement('canvas'),ctx=c.getContext('2d');
-    const scale=2,top=band?band.top:0,height=band?band.bottom-band.top:img.naturalHeight;
-    c.width=img.naturalWidth*scale;c.height=height*scale;
-    ctx.drawImage(img,0,top,img.naturalWidth,height,0,0,c.width,c.height);
-    const result=await Tesseract.recognize(c,'eng',{logger:m=>{
-      if(m.status==='recognizing text')setStatus(`OCR: ${Math.round((m.progress||0)*100)}%`);
-    }});
-    return result.data.text||'';
-  }finally{URL.revokeObjectURL(url);}
-}
-
 function matchKey(s){
-  const home=(s.homeName||'').toLowerCase().replace(/\b(amateur)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  const away=(s.awayName||'').toLowerCase().replace(/\b(amateur)\b/g,'').replace(/[^a-z0-9]+/g,' ').trim();
-  // Team labels plus date and score identify the same fixture across overlapping screenshots.
-  return `${s.date||'no-date'}|${home}|${away}|${s.home}-${s.away}`;
+  const teams=`${(s.homeName||'').toLowerCase()}|${(s.awayName||'').toLowerCase()}`;
+  return s.date?`${s.date}|${teams}|${s.home}-${s.away}`:`${teams}|${s.home}-${s.away}`;
 }
 function addScores(items){
   const seen=new Set(scores.map(matchKey));
   items.forEach(s=>{const k=matchKey(s);if(!seen.has(k)){scores.push(s);seen.add(k)}});
   render();
 }
-
+function enhanceImage(file){
+  return new Promise((resolve,reject)=>{
+    const img=new Image(),url=URL.createObjectURL(file);
+    img.onload=()=>{
+      try{
+        const canvas=document.createElement('canvas');
+        const scale=Math.max(2,Math.min(3,1800/Math.max(img.width,img.height)));
+        canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
+        const ctx=canvas.getContext('2d',{willReadFrequently:true});
+        ctx.drawImage(img,0,0,canvas.width,canvas.height);
+        const data=ctx.getImageData(0,0,canvas.width,canvas.height);
+        for(let i=0;i<data.data.length;i+=4){
+          const gray=0.299*data.data[i]+0.587*data.data[i+1]+0.114*data.data[i+2];
+          const value=Math.max(0,Math.min(255,(gray-128)*1.45+128));
+          data.data[i]=data.data[i+1]=data.data[i+2]=value;
+        }
+        ctx.putImageData(data,0,0);
+        canvas.toBlob(blob=>{URL.revokeObjectURL(url);blob?resolve(blob):reject(new Error('image'))},'image/png');
+      }catch(e){URL.revokeObjectURL(url);reject(e)}
+    };
+    img.onerror=()=>{URL.revokeObjectURL(url);reject(new Error('image'))};
+    img.src=url;
+  });
+}
+async function recognizeImage(image, label){
+  const result=await Tesseract.recognize(image,'eng',{
+    logger:m=>{if(m.status==='recognizing text')setStatus(`${label}: inasoma ${Math.round((m.progress||0)*100)}%`)}
+  });
+  return {text:result.data.text||'',matches:parseScores(result.data.text||'')};
+}
 async function processFiles(fileList){
   const files=[...fileList||[]].filter(f=>f.type&&f.type.startsWith('image/'));
   if(!files.length)return;
@@ -178,39 +194,27 @@ async function processFiles(fileList){
   busy=true;$('files').disabled=true;
   try{
     for(let i=0;i<files.length;i++){
-      const file=files[i];
-      setStatus(`Inachambua screenshot ${i+1}/${files.length}...`);
-      let bands=[];
-      try{bands=await getCardBands(file);}catch(e){}
-      const extracted=[];
-      if(bands.length){
-        for(let j=0;j<bands.length;j++){
-          $('bar').style.width=`${Math.round((j+1)/bands.length*100)}%`;
-          setStatus(`Inasoma card ${j+1}/${bands.length} kwenye picha ${i+1}...`);
+      const file=files[i];setStatus(`Inasoma screenshot ${i+1}/${files.length}...`);
+      $('bar').style.width=`${Math.round(i/files.length*100)}%`;
+      try{
+        const original=await recognizeImage(file,`Picha ${i+1}/${files.length}`);
+        let best=original;
+        // If the original is hard to read, try a sharpened/upscaled copy automatically.
+        if(original.matches.length<5){
           try{
-            const text=await ocrCard(file,bands[j]);
-            const match=parseCardText(text);
-            if(match)extracted.push(match);
-          }catch(e){console.warn('Card OCR failed',e);}
+            const enhanced=await enhanceImage(file);
+            const second=await recognizeImage(enhanced,`Picha ${i+1}/${files.length} (ubora ulioboreshwa)`);
+            if(second.matches.length>best.matches.length)best=second;
+          }catch(e){console.warn('Enhanced OCR skipped',e)}
         }
-      }else{
-        // Fallback: whole image OCR if card segmentation cannot be detected.
-        const text=await ocrCard(file,null);
-        const chunks=text.split(/(?=\b\d{1,2}[./-]\d{1,2}[./-]\d{4}\b)/);
-        chunks.forEach(chunk=>{const match=parseCardText(chunk);if(match)extracted.push(match);});
-      }
-      const before=scores.length;
-      addScores(uniqueMatches(extracted));
-      const added=scores.length-before;
-      setStatus(`${file.name}: cards ${bands.length||'auto'} · score zilizopatikana ${extracted.length} · mpya ${added} · jumla ${scores.length}.`);
+        const before=scores.length;addScores(best.matches);const added=scores.length-before;
+        setStatus(`${file.name}: imetambua ${best.matches.length} mechi; mpya ${added}. Jumla ya mechi za kipekee: ${scores.length}.`);
+        if(!best.matches.length)setStatus(`${file.name}: hakuna score iliyothibitishwa. Jaribu picha iliyo wazi zaidi.`);
+      }catch(err){console.error(err);setStatus(`${file.name}: imeshindwa kusomwa. Jaribu tena.`)}
     }
-  }catch(err){
-    console.error(err);setStatus('Tatizo wakati wa OCR. Jaribu kupakia picha tena.');
-  }finally{
-    busy=false;$('files').disabled=false;$('bar').style.width='100%';
-  }
+  }finally{busy=false;$('files').disabled=false;$('bar').style.width='100%'}
 }
-$('files').addEventListener('change',e=>processFiles(e.target.files));
+$('files').addEventListener('change',e=>{processFiles(e.target.files);e.target.value=''});
 $('pasteBtn').addEventListener('click',async()=>{
   try{
     if(!navigator.clipboard||!navigator.clipboard.read)throw new Error('paste');
